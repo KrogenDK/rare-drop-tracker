@@ -22,6 +22,7 @@ public class DropTrackerScreen extends ScaledScreen {
 	private static final String ALL = "All";
 	private static final String PINNED = "Pinned";
 	private static final String RECENT = "Recent";
+	static final String WHATS_NEW = "What's new";
 
 	private static final int ROW_H = 20;
 	private static final int GROUP_H = 20;
@@ -44,6 +45,10 @@ public class DropTrackerScreen extends ScaledScreen {
 	private boolean hideFound;
 
 	private final List<Row> rows = new ArrayList<>();
+	/** What's new: versions whose notes are open. The newest starts open. */
+	private final java.util.Set<String> openVersions = new java.util.HashSet<>();
+	/** What's new: where each version's header was drawn, for clicks. */
+	private final List<int[]> versionBoxes = new ArrayList<>();
 	private final List<int[]> navBoxes = new ArrayList<>();
 
 	private EditBox searchBox;
@@ -59,6 +64,7 @@ public class DropTrackerScreen extends ScaledScreen {
 		nav.addAll(DropData.CATEGORIES);
 		nav.add(null);
 		nav.add(RECENT);
+		nav.add(WHATS_NEW);
 		return nav;
 	}
 
@@ -76,6 +82,8 @@ public class DropTrackerScreen extends ScaledScreen {
 		String last = DropData.get().lastTab;
 		if ("★ Pinned".equals(last)) last = PINNED;
 		page = NAV.contains(last) && last != null ? last : ALL;
+		if (!Changelog.all().isEmpty()) openVersions.add(Changelog.all().getFirst().version());
+		if (page.equals(WHATS_NEW)) Changelog.markSeen();
 	}
 
 	private static String label(String p) {
@@ -83,6 +91,7 @@ public class DropTrackerScreen extends ScaledScreen {
 			case PINNED -> "★ Pinned";
 			case DropData.CUSTOM -> "Your items";
 			case RECENT -> "Recent drops";
+			case WHATS_NEW -> "What's new";
 			default -> p;
 		};
 	}
@@ -125,7 +134,7 @@ public class DropTrackerScreen extends ScaledScreen {
 	}
 
 	private void layoutForPage() {
-		boolean list = !page.equals(RECENT);
+		boolean list = !page.equals(RECENT) && !page.equals(WHATS_NEW);
 		boolean custom = page.equals(DropData.CUSTOM);
 		searchBox.setVisible(list);
 		addBox.setVisible(custom);
@@ -135,6 +144,7 @@ public class DropTrackerScreen extends ScaledScreen {
 
 	private void setPage(String p) {
 		page = p;
+		if (p.equals(WHATS_NEW)) Changelog.markSeen();
 		scrollPx = 0;
 		DropData.get().lastTab = p;
 		DropData.get().save();
@@ -170,7 +180,7 @@ public class DropTrackerScreen extends ScaledScreen {
 
 	private void rebuildRows() {
 		rows.clear();
-		if (page.equals(RECENT)) return;
+		if (page.equals(RECENT) || page.equals(WHATS_NEW)) return;
 		String query = DropData.normalize(searchBox.getValue());
 		String lastGroup = "";
 		int y = 0;
@@ -216,6 +226,7 @@ public class DropTrackerScreen extends ScaledScreen {
 
 	private int contentHeight() {
 		if (page.equals(RECENT)) return DropData.get().log.size() * 24 + 4;
+		if (page.equals(WHATS_NEW)) return whatsNewHeight();
 		if (rows.isEmpty()) return 0;
 		Row last = rows.getLast();
 		return last.y + last.h + 4;
@@ -234,6 +245,8 @@ public class DropTrackerScreen extends ScaledScreen {
 		drawSidebar(g, mouseX, mouseY);
 		if (page.equals(RECENT)) {
 			drawRecent(g);
+		} else if (page.equals(WHATS_NEW)) {
+			drawWhatsNew(g, mouseX, mouseY);
 		} else {
 			drawSearch(g, mouseX, mouseY);
 			drawList(g, mouseX, mouseY);
@@ -287,7 +300,16 @@ public class DropTrackerScreen extends ScaledScreen {
 			if (p.equals(PINNED)) color = active || hover ? Ui.PIN : 0xFFC9A95A;
 			g.text(font, label(p), sideX + 7, y + 3, color, false);
 
-			if (!p.equals(RECENT)) {
+			if (p.equals(WHATS_NEW)) {
+				if (Changelog.unseen()) {
+					// A small accent pill so an update gets noticed.
+					String badge = "NEW";
+					int bw = font.width(badge) + 6;
+					int bx = sideX + SIDEBAR_W - 4 - bw;
+					Ui.round(g, bx, y + 2, bx + bw, y + 13, Ui.ACCENT);
+					g.text(font, badge, bx + 3, y + 4, 0xFFFFFFFF, false);
+				}
+			} else if (!p.equals(RECENT)) {
 				int[] pr = progress(p);
 				String count = pr[0] + "/" + pr[1];
 				g.text(font, count, sideX + SIDEBAR_W - 5 - font.width(count), y + 3, pr[1] > 0 && pr[0] == pr[1] ? Ui.GOOD : Ui.TEXT_FAINT, false);
@@ -460,6 +482,91 @@ public class DropTrackerScreen extends ScaledScreen {
 		drawScrollbar(g, contentX + contentW + 3, listY, listH);
 	}
 
+	// ------------------------------------------------------------------ what's new
+
+	private static final int VERSION_H = 22;
+	private static final int POINT_LINE_H = 11;
+
+	/** Splits a point into lines that fit the page. */
+	private List<String> wrap(String text, int width) {
+		List<String> lines = new ArrayList<>();
+		StringBuilder line = new StringBuilder();
+		for (String word : text.split(" ")) {
+			String next = line.isEmpty() ? word : line + " " + word;
+			if (!line.isEmpty() && font.width(next) > width) {
+				lines.add(line.toString());
+				line = new StringBuilder(word);
+			} else {
+				line = new StringBuilder(next);
+			}
+		}
+		if (!line.isEmpty()) lines.add(line.toString());
+		return lines;
+	}
+
+	private int pointWidth() {
+		return contentW - 26;
+	}
+
+	private int whatsNewHeight() {
+		int h = 2;
+		for (Changelog.Version v : Changelog.all()) {
+			h += VERSION_H + 2;
+			if (openVersions.contains(v.version())) {
+				for (String point : v.points()) h += wrap(point, pointWidth()).size() * POINT_LINE_H + 3;
+				h += 6;
+			}
+		}
+		return h + 4;
+	}
+
+	private void drawWhatsNew(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		versionBoxes.clear();
+		List<Changelog.Version> all = Changelog.all();
+		scrollPx = Math.clamp(scrollPx, 0, Math.max(0, contentHeight() - listH));
+		if (all.isEmpty()) {
+			g.centeredText(font, "No notes found", contentX + contentW / 2, listY + listH / 2 - 4, Ui.TEXT_MUTED);
+			return;
+		}
+		String current = Changelog.current();
+		g.enableScissor(contentX, listY, contentX + contentW, listY + listH);
+		int y = listY + 2 - scrollPx;
+		for (int i = 0; i < all.size(); i++) {
+			Changelog.Version v = all.get(i);
+			boolean open = openVersions.contains(v.version());
+			boolean hover = mouseX >= contentX && mouseX < contentX + contentW && mouseY >= y && mouseY < y + VERSION_H
+					&& mouseY >= listY && mouseY < listY + listH;
+			Ui.round(g, contentX, y, contentX + contentW, y + VERSION_H, hover ? Ui.SURFACE_HOVER : Ui.SURFACE);
+			Ui.chevron(g, contentX + 8, y + VERSION_H / 2, open, Ui.ACCENT);
+			g.text(font, "Version " + v.version(), contentX + 17, y + 7, Ui.TEXT, false);
+			int tagX = contentX + 23 + font.width("Version " + v.version());
+			if (v.version().equals(current)) {
+				String tag = "You have this";
+				Ui.round(g, tagX, y + 5, tagX + font.width(tag) + 6, y + 16, Ui.ACCENT_SOFT);
+				g.text(font, tag, tagX + 3, y + 7, Ui.TEXT, false);
+			}
+			g.text(font, v.date(), contentX + contentW - 7 - font.width(v.date()), y + 7, Ui.TEXT_FAINT, false);
+			versionBoxes.add(new int[] {Math.max(y, listY), Math.min(y + VERSION_H, listY + listH), i});
+			y += VERSION_H + 2;
+
+			if (open) {
+				y += 3;
+				for (String point : v.points()) {
+					List<String> lines = wrap(point, pointWidth());
+					Ui.round(g, contentX + 12, y + 3, contentX + 15, y + 6, Ui.ACCENT);
+					for (String line : lines) {
+						g.text(font, line, contentX + 20, y, Ui.TEXT_MUTED, false);
+						y += POINT_LINE_H;
+					}
+					y += 3;
+				}
+				y += 3;
+			}
+		}
+		g.disableScissor();
+		drawScrollbar(g, contentX + contentW + 3, listY, listH);
+	}
+
 	private static String ago(long ms) {
 		long s = ms / 1000;
 		if (s < 60) return "just now";
@@ -519,6 +626,17 @@ public class DropTrackerScreen extends ScaledScreen {
 			}
 		}
 		if (page.equals(RECENT)) return false;
+		if (page.equals(WHATS_NEW)) {
+			for (int[] box : versionBoxes) {
+				if (my >= box[0] && my < box[1] && mx >= contentX && mx < contentX + contentW) {
+					String v = Changelog.all().get(box[2]).version();
+					if (!openVersions.remove(v)) openVersions.add(v);
+					click();
+					return true;
+				}
+			}
+			return false;
+		}
 
 		// hide found
 		if (mx >= contentX + contentW - 72 && mx < contentX + contentW && my >= contentY && my < contentY + 18) {

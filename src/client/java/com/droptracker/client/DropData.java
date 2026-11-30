@@ -289,6 +289,12 @@ public final class DropData {
 	/** Save format version, so later versions know what they're reading. */
 	public int dataVersion = 2;
 
+	// ---- What's new (1.3). Missing in older save files, which counts as "not seen yet".
+	/** The mod version whose What's new notes you've opened. */
+	public String lastSeenVersion = "";
+	/** The mod version whose "updated" chat message was shown. */
+	public String announcedVersion = "";
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int MAX_LOG = 100;
 	/** Old starter items whose real ID differs from the name. */
@@ -346,7 +352,14 @@ public final class DropData {
 				if (data != null) RareDropTrackerClient.LOGGER.warn("Restored progress from the newest backup");
 			}
 		}
-		if (data == null) data = new DropData();
+		if (data == null) {
+			data = new DropData();
+			if (!Files.exists(path)) {
+				// A brand-new player hasn't updated anything, so there's nothing "new" to point out.
+				data.lastSeenVersion = Changelog.current();
+				data.announcedVersion = Changelog.current();
+			}
+		}
 		data.repair();
 		data.mergeCatalog();
 		data.save();
@@ -414,6 +427,8 @@ public final class DropData {
 		if (lastTab == null) lastTab = "All";
 		if (expanded == null) expanded = new java.util.HashSet<>();
 		if (theme == null) theme = "Violet";
+		if (lastSeenVersion == null) lastSeenVersion = "";
+		if (announcedVersion == null) announcedVersion = "";
 		if (menuScale < 0.75f || menuScale > 1.5f) menuScale = 1.0f;
 		panelOpacity = Math.clamp(panelOpacity, 60, 100);
 		hudOpacity = Math.clamp(hudOpacity, 0, 100);

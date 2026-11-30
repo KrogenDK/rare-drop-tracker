@@ -63,6 +63,12 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			check(d.hudX == 30 && d.hudY == 40 && d.hudScale == 1.25f && d.expanded.contains("Slayers/Revenant Horror"),
 					"1.0 save: HUD position, size and open dropdowns kept");
 			check(d.theme.equals("Violet") && d.menuScale == 1.0f && d.panelOpacity == 95, "1.0 save: new settings start at defaults");
+			var notes = com.droptracker.client.Changelog.all();
+			check(notes.size() >= 5 && notes.getFirst().version().equals(com.droptracker.client.Changelog.current()),
+					"changelog's newest entry is the running version (" + com.droptracker.client.Changelog.current() + ")");
+			check(notes.stream().allMatch(v -> !v.points().isEmpty() && !v.date().isEmpty()), "every changelog version has a date and notes");
+			check(com.droptracker.client.Changelog.unseen() && com.droptracker.client.Changelog.shouldAnnounce(),
+					"after updating from an old version, What's new counts as unseen");
 			check(d.entries.size() >= 330, "1.0 save: catalogue merged in (" + d.entries.size() + ")");
 			DropData.Entry greed = find("Crown of Greed");
 			check(greed != null && greed.checked && greed.count == 2 && find("Crown of Green") == null,
@@ -350,6 +356,14 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 				check(find("Summoning Eye").checked && find("Epic Enderman").checked, "chat/sack/pet ticks survive a restart");
 			});
 
+			// What's new: joining the world announced the update once (it's sent 5 seconds after joining).
+			context.runOnClient(mc -> {
+				DropData d = DropData.get();
+				check(com.droptracker.client.Changelog.current().equals(d.announcedVersion), "update message was sent after joining");
+				check(!com.droptracker.client.Changelog.shouldAnnounce(), "update message isn't sent twice");
+				check(com.droptracker.client.Changelog.unseen(), "NEW badge stays until the page is opened");
+			});
+
 			// Pin a few for the HUD screenshot.
 			context.runOnClient(mc -> {
 				for (String n : new String[] {"Warden Heart", "Judgement Core", "Summoning Eye", "Necron's Handle", "Chimera 1"}) {
@@ -379,6 +393,14 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.setScreen(DropTrackerScreen::new);
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-recent");
+			context.setScreen(() -> null);
+			context.runOnClient(mc -> mc.player.connection.sendUnattendedCommand("droptracker whatsnew", null));
+			context.waitTicks(10);
+			context.runOnClient(mc -> {
+				check(mc.gui.screen() instanceof DropTrackerScreen, "clicking the chat link opens the checklist");
+				check(!com.droptracker.client.Changelog.unseen(), "opening What's new clears the NEW badge");
+			});
+			context.takeScreenshot("drop-tracker-whats-new");
 			context.setScreen(() -> new com.droptracker.client.SettingsScreen(null));
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-settings");

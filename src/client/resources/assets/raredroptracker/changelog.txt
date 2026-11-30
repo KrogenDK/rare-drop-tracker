@@ -1,0 +1,31 @@
+# What's new, shown in the "What's new" page. Newest first.
+# A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
+
+## 1.3.0 | 2026-11-30
+- New "What's new" page: see what changed in every version, right here.
+- After an update you get a NEW badge and one chat message, so you never miss a change.
+- The window keeps everything visible on small screens.
+
+## 1.2.1 | 2026-11-30
+- "Crown of Green" is now "Crown of Greed". Your progress carries over.
+- Flawless Gemstones count from the Crystal Nucleus, from sacks and from pickups.
+- Combat Exp Boost rarity is read from the item's colour in chat.
+- A backup is made whenever you find a drop, and before you untick or delete anything.
+- /droptracker debug leaves out private, party, guild and player chat, and stops at 5 MB.
+
+## 1.2.0 | 2026-11-30
+- Every drop shows its real icon, greyed out until you've found it.
+- Pets named "... Pet" (Spirit, Scatha, Guardian) now tick from the drop message.
+- Hypixel's own spellings work too, like "Aspect of the Dragons".
+- A drop only ticks the closest match: "Auto Recombobulator" no longer ticks "Recombobulator".
+- Master Mode drops count, and "Undo last reset" keeps drops found since the reset.
+
+## 1.1.0 | 2026-11-30
+- 7 colour themes: Violet, Ocean, Emerald, Crimson, Sunset, Rose and Mono.
+- Change the window size, see-through level, HUD size and HUD rows.
+- Daily backups, automatic repair of a damaged save file, and undo for resets.
+
+## 1.0.0 | 2026-11-29
+- A checklist of 329 RNG drops that ticks itself off from drop messages, sacks and pickups.
+- Bazaar, Auction House, sacks and item stash pickups don't count as drops.
+- Pin drops to show them on the HUD.

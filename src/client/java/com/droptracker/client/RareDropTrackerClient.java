@@ -28,6 +28,9 @@ public class RareDropTrackerClient implements ClientModInitializer {
 	private static KeyMapping hudKey;
 	private static boolean openNextTick;
 	private static boolean openHudEditorNextTick;
+	private static boolean openWhatsNewNextTick;
+	/** Ticks left before the "updated" chat message, so it isn't buried under the server's join messages. */
+	private static int announceInTicks = -1;
 
 	@Override
 	public void onInitializeClient() {
@@ -61,6 +64,14 @@ public class RareDropTrackerClient implements ClientModInitializer {
 					openNextTick = false;
 					mc.gui.setScreen(new DropTrackerScreen());
 				}
+				if (openWhatsNewNextTick) {
+					openWhatsNewNextTick = false;
+					DropData.get().lastTab = DropTrackerScreen.WHATS_NEW;
+					mc.gui.setScreen(new DropTrackerScreen());
+				}
+				if (announceInTicks > 0 && --announceInTicks == 0 && mc.player != null) {
+					announceUpdate(mc);
+				}
 				if (openHudEditorNextTick) {
 					openHudEditorNextTick = false;
 					mc.gui.setScreen(new HudEditScreen(null));
@@ -73,6 +84,10 @@ public class RareDropTrackerClient implements ClientModInitializer {
 		// Progress is saved on every change already; these make sure nothing is lost on quit or disconnect.
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> DropData.get().save());
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> DropData.get().save());
+		// After an update: one chat message, a few seconds after joining a world or server.
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
+			if (Changelog.shouldAnnounce()) announceInTicks = 100;
+		});
 
 		Ui.applyTheme(DropData.get().theme);
 
@@ -108,6 +123,11 @@ public class RareDropTrackerClient implements ClientModInitializer {
 											: "Stopped recording. The log is in config/raredroptracker-chatlog.txt"));
 									return 1;
 								}))
+						.then(ClientCommands.literal("whatsnew")
+								.executes(ctx -> {
+									openWhatsNewNextTick = true;
+									return 1;
+								}))
 						.then(ClientCommands.literal("hud")
 								.executes(ctx -> {
 									openHudEditorNextTick = true;
@@ -129,6 +149,21 @@ public class RareDropTrackerClient implements ClientModInitializer {
 										})))));
 
 		LOGGER.info("Rare Drop Tracker loaded with {} checklist items", DropData.get().entries.size());
+	}
+
+	/** "Rare Drop Tracker updated to 1.3.0! [See what's new]", shown once per update. */
+	static void announceUpdate(net.minecraft.client.Minecraft mc) {
+		if (!Changelog.shouldAnnounce() || mc.player == null) return;
+		Changelog.markAnnounced();
+		Component link = Component.literal("[See what's new]").withStyle(style -> style
+				.withColor(net.minecraft.ChatFormatting.AQUA)
+				.withUnderlined(true)
+				.withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand("/droptracker whatsnew"))
+				.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal("Opens the What's new page (or press J)"))));
+		mc.player.sendSystemMessage(Component.empty()
+				.append(Component.literal("[Drop Tracker] ").withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE))
+				.append(Component.literal("Updated to " + Changelog.current() + "! ").withStyle(net.minecraft.ChatFormatting.GRAY))
+				.append(link));
 	}
 
 	/** Switches the colour theme (also used by settings and tests). */

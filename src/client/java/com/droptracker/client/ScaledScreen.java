@@ -22,7 +22,8 @@ abstract class ScaledScreen extends Screen {
 	/** The chosen size, shrunk if needed so the window still fits on small screens. */
 	private float effectiveScale() {
 		float wanted = DropData.get().menuScale;
-		float fit = Math.min(width / 340f, height / 230f);
+		// The window needs about 340 x 270 to show every sidebar page; smaller screens shrink it to fit.
+		float fit = Math.min(width / 340f, height / 270f);
 		return Math.max(0.5f, Math.min(wanted, fit));
 	}
 
