@@ -41,6 +41,7 @@ Needs Java 25.
 
 ## Credits
 
+- Inspired by the rare drop tracker in [rachie's video](https://www.youtube.com/watch?v=R2oHoj5mpLQ).
 - Drop list based on the community "RNG Tracker" spreadsheet.
 - Item data from the [Hypixel public API](https://api.hypixel.net/) and the [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT License, see `THIRD_PARTY_NOTICES.md`).
 - Made by Krogen. MIT License.
