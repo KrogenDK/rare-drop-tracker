@@ -1,0 +1,76 @@
+package com.droptracker.client;
+
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * /droptracker debug: writes every chat message (with hover text) to config/raredroptracker-chatlog.txt,
+ * so the exact wording of Hypixel's messages can be checked. Off by default and never saved as on.
+ */
+public final class ChatRecorder {
+	private static boolean recording;
+	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+	private static final long MAX_BYTES = 5L * 1024 * 1024;
+	/** Private messages, party/guild/co-op chat, and "[RANK] Name: text" player chat. */
+	private static final java.util.regex.Pattern PRIVATE = java.util.regex.Pattern.compile(
+			"^(From|To) |^(Party|Guild|Officer|Co-op) >|^(\\[[^\\]]+\\] )*[A-Za-z0-9_]{2,16}: ");
+
+	private ChatRecorder() {}
+
+	public static Path file() {
+		return FabricLoader.getInstance().getConfigDir().resolve("raredroptracker-chatlog.txt");
+	}
+
+	public static boolean toggle() {
+		recording = !recording;
+		write("==== recording " + (recording ? "started" : "stopped") + " ====");
+		return recording;
+	}
+
+	public static void record(Component message, boolean overlay) {
+		// The action bar (health/defense/mana) updates twice a second and never has drops in it.
+		if (!recording || overlay) return;
+		try {
+			String plain = ChatFormatting.stripFormatting(message.getString());
+			// Keep people's conversations out of the log: drops never come as private, party, guild or player chat.
+			if (plain == null || PRIVATE.matcher(plain).find()) return;
+			if (Files.exists(file()) && Files.size(file()) > MAX_BYTES) {
+				write("==== stopped: the log reached 5 MB ====");
+				recording = false;
+				return;
+			}
+			StringBuilder sb = new StringBuilder();
+			sb.append(plain);
+			for (Component part : message.toFlatList()) {
+				if (part.getStyle().getHoverEvent() instanceof HoverEvent.ShowText showText) {
+					String hover = ChatFormatting.stripFormatting(showText.value().getString());
+					if (hover != null && !hover.isBlank()) {
+						sb.append("\n    hover: ").append(hover.replace("\n", "\n           "));
+					}
+				}
+			}
+			write(sb.toString());
+		} catch (Exception e) {
+			RareDropTrackerClient.LOGGER.debug("Chat recorder failed", e);
+		}
+	}
+
+	private static void write(String line) {
+		try {
+			Files.writeString(file(), LocalTime.now().format(TIME) + "  " + line + System.lineSeparator(),
+					StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+		} catch (IOException e) {
+			RareDropTrackerClient.LOGGER.warn("Could not write {}", file(), e);
+		}
+	}
+}

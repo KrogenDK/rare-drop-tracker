@@ -1,0 +1,11 @@
+{
+	"schemaVersion": 1,
+	"id": "raredroptracker-test",
+	"version": "1.0.0",
+	"name": "Rare Drop Tracker tests",
+	"environment": "client",
+	"entrypoints": {
+		"fabric-client-gametest": ["com.droptracker.test.DropTrackerClientTest"]
+	},
+	"depends": { "raredroptracker": "*" }
+}

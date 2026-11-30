@@ -1,0 +1,331 @@
+# Built-in RNG drop catalogue: category|source|name|drop rate
+# Based on the community "RNG Tracker" spreadsheet. Lines starting with # are ignored.
+Slayers|Revenant Horror|Smite 6|0.4%
+Slayers|Revenant Horror|Beheaded Horror|0.158%
+Slayers|Revenant Horror|Revenant Catalyst|0.99%
+Slayers|Revenant Horror|Snake Rune|0.148%
+Slayers|Revenant Horror|Festering Maggot|0.148%
+Slayers|Revenant Horror|Scythe Blade|0.118%
+Slayers|Revenant Horror|Severed Hand|0.048%
+Slayers|Revenant Horror|Shredded Sinew|0.055%
+Slayers|Revenant Horror|Warden Heart|0.014%
+Slayers|Tarantula Broodfather|Darkness Within Rune|0.39%
+Slayers|Tarantula Broodfather|Bane of Arthropods 6|0.21%
+Slayers|Tarantula Broodfather|Tarantula Catalyst|0.25%
+Slayers|Tarantula Broodfather|Fly Swatter|0.08%
+Slayers|Tarantula Broodfather|Vial of Venom|0.08%
+Slayers|Tarantula Broodfather|Tarantula Talisman|0.08%
+Slayers|Tarantula Broodfather|Digested Mosquito|0.06%
+Slayers|Tarantula Broodfather|Shriveled Wasp|0.1%
+Slayers|Tarantula Broodfather|Ensnared Snail|0.06%
+Slayers|Tarantula Broodfather|Primordial Eye|0.02%
+Slayers|Sven Packmaster|Critical 6|0.41%
+Slayers|Sven Packmaster|Furball|0.82%
+Slayers|Sven Packmaster|Red Claw Egg|0.04%
+Slayers|Sven Packmaster|Couture Rune|0.24%
+Slayers|Sven Packmaster|Grizzly Salmon|0.06%
+Slayers|Sven Packmaster|Overflux Capacitor|0.04%
+Slayers|Voidgloom Seraph|Summoning Eye|0.67%
+Slayers|Voidgloom Seraph|Pocket Espresso Machine|0.39%
+Slayers|Voidgloom Seraph|End Rune|0.7%
+Slayers|Voidgloom Seraph|Handy Blood Chalice|0.18%
+Slayers|Voidgloom Seraph|Sinful Dice|0.46%
+Slayers|Voidgloom Seraph|Exceedingly Rare Ender Artifact Upgrader|0.03%
+Slayers|Voidgloom Seraph|Void Conqueror Enderman Skin|0.18%
+Slayers|Voidgloom Seraph|Etherwarp Merger|0.42%
+Slayers|Voidgloom Seraph|Judgement Core|0.06%
+Slayers|Voidgloom Seraph|Enchant Rune|0.05%
+Slayers|Voidgloom Seraph|Endstone Idol|0.01%
+Slayers|Inferno Demonlord|Archfiend Dice|1.16%
+Slayers|Inferno Demonlord|Fire Aspect 3|1.32%
+Slayers|Inferno Demonlord|Fiery Burst Rune|0.21%
+Slayers|Inferno Demonlord|Duplex 1|1.84%
+Slayers|Inferno Demonlord|High Class Archfiend Dice|0.26%
+Slayers|Inferno Demonlord|Wilson's Engineering Plans|0.09%
+Slayers|Inferno Demonlord|Subzero Inverter|0.09%
+Dungeons|Misc|Master Skull Tier 1|varies
+Dungeons|Misc|Master Skull Tier 2|varies
+Dungeons|Misc|Master Skull Tier 3|varies
+Dungeons|Misc|Master Skull Tier 4|varies
+Dungeons|Misc|Master Skull Tier 5|varies
+Dungeons|Misc|Recombobulator|varies
+Dungeons|Misc|Fuming Potato Book|varies
+Dungeons|Dungeons|Treasure Talisman|varies
+Dungeons|Dungeons|Diamond Atom|0.10%
+Dungeons|Dungeons|Midas Jewel|1%
+Dungeons|Dungeons|Ice Spray Wand|0.50%
+Dungeons|Floor 1|Red Nose|8.0893%
+Dungeons|Floor 1|Balloon Snake|10.8403%
+Dungeons|Floor 1|Bonzo's Mask|6.4354%
+Dungeons|Floor 1|Bonzo's Staff|1.8525%
+Dungeons|Floor 2|Adaptive Blade|6.0688%
+Dungeons|Floor 2|Adaptive Belt|9.7466%
+Dungeons|Floor 2|Red Scarf|3.663%
+Dungeons|Floor 2|Scarf's Studies|18.1082%
+Dungeons|Floor 3|First Master Star|4.4899%
+Dungeons|Floor 3|Adaptive Chestplate|2.369%
+Dungeons|Floor 3|Adaptive Leggings|3.1119%
+Dungeons|Floor 3|Adaptive Helmet|6.851%
+Dungeons|Floor 3|Adaptive Boots|7.2512%
+Dungeons|Floor 3|Suspicious Vial|18.1307%
+Dungeons|Floor 3|Necromancer's Brooch|17.8872%
+Dungeons|Floor 4|Second Master Star|4.8989%
+Dungeons|Floor 4|Spirit Mask|0.6124%
+Dungeons|Floor 4|Spirit Boots|2.4506%
+Dungeons|Floor 4|Spirit Shortbow|2.4506%
+Dungeons|Floor 4|Spirit Sword|2.4506%
+Dungeons|Floor 4|Spirit Wing|4.984%
+Dungeons|Floor 4|Spirit Bone|5.8589%
+Dungeons|Floor 4|Spirit Pet|7.1466%
+Dungeons|Floor 4|Spirit Stone|7.1466%
+Dungeons|Floor 5|Shadow Fury|0.4702%
+Dungeons|Floor 5|Last Breath|0.4704%
+Dungeons|Floor 5|Shadow Assassin Chestplate|1.0445%
+Dungeons|Floor 5|Livid Dagger|2.3356%
+Dungeons|Floor 5|Third Master Star|1.1678%
+Dungeons|Floor 5|Shadow Assassin Cloak|3.3889%
+Dungeons|Floor 5|Shadow Assassin Leggings|3.3889%
+Dungeons|Floor 5|Warped Stone|1.3556%
+Dungeons|Floor 5|Shadow Assassin Helmet|7.4665%
+Dungeons|Floor 5|Shadow Assassin Boots|12.5377%
+Dungeons|Floor 5|Legion 1|17.7685%
+Dungeons|Floor 5|Overload 1|17.7685%
+Dungeons|Floor 5|Dark Orb|26.8019%
+Dungeons|Floor 6|Precursor Eye|0.1983%
+Dungeons|Floor 6|Giant's Sword|0.4007%
+Dungeons|Floor 6|Necromancer Lord Chestplate|0.5753%
+Dungeons|Floor 6|Fourth Master Star|0.7192%
+Dungeons|Floor 6|Summoning Ring|0.7192%
+Dungeons|Floor 6|Fel Skull|1.2889%
+Dungeons|Floor 6|Necromancer Lord Leggings|2.8956%
+Dungeons|Floor 6|Soulweaver Gloves|2.9493%
+Dungeons|Floor 6|Necromancer Lord Helmet|3.9882%
+Dungeons|Floor 6|Sadan's Brooch|4.3425%
+Dungeons|Floor 6|Necromancer Lord Boots|6.5644%
+Dungeons|Floor 6|Swarm 1|19.1287%
+Dungeons|Floor 6|Giant Tooth|6.7631%
+Dungeons|Floor 7|Implosion|0.2781%
+Dungeons|Floor 7|Shadow Warp|0.2781%
+Dungeons|Floor 7|Wither Shield|0.2781%
+Dungeons|Floor 7|Necron's Handle|0.2003%
+Dungeons|Floor 7|Dark Claymore|0.1181%
+Dungeons|Floor 7|Auto Recombobulator|1.1116%
+Dungeons|Floor 7|Fifth Master Star|0.4185%
+Dungeons|Floor 7|Wither Chestplate|1.1882%
+Dungeons|Floor 7|One For All 1|1.2881%
+Dungeons|Floor 7|Wither Leggings|5.8363%
+Dungeons|Floor 7|Wither Cloak Sword|9.2778%
+Dungeons|Floor 7|Wither Blood|9.7425%
+Dungeons|Floor 7|Wither Helmet|9.7425%
+Dungeons|Floor 7|Thunderlord 7|0.4247%
+Dungeons|Floor 7|Soul Eater 1|17.2611%
+Dungeons|Floor 7|Wither Boots|11.0141%
+Dungeons|Floor 7|Wither Catalyst|9.5306%
+Dungeons|Floor 7|Precursor Gear|27.8164%
+Dungeons|Floor 7|Goldor the Fish|5.989%
+Dungeons|Floor 7|Maxor the Fish|5.989%
+Dungeons|Floor 7|Storm the Fish|5.989%
+Kuudra|Kuudra|Ananke Shard|0.05%
+Kuudra|Kuudra|Hellstorm Wand|0.1%
+Kuudra|Kuudra|Tormentor|0.1%
+Kuudra|Kuudra|Ananke Feather|0.36%
+Kuudra|Kuudra|Burning Kuudra Core|0.51%
+Kuudra|Kuudra|Hollow Wand|0.72%
+Kuudra|Kuudra|Aurora Staff|0.72%
+Kuudra|Kuudra|Mandraa|1.23%
+Kuudra|Kuudra|Molten Belt|1.23%
+Kuudra|Kuudra|Molten Bracelet|1.23%
+Kuudra|Kuudra|Molten Cloak|1.23%
+Kuudra|Kuudra|Molten Necklace|1.23%
+Kuudra|Kuudra|Aurora Boots|2.96%
+Kuudra|Kuudra|Aurora Chestplate|2.96%
+Kuudra|Kuudra|Aurora Leggings|2.96%
+Kuudra|Kuudra|Aurora Helmet|2.96%
+Kuudra|Kuudra|Crimson Boots|2.96%
+Kuudra|Kuudra|Crimson Chestplate|2.96%
+Kuudra|Kuudra|Crimson Helmet|2.96%
+Kuudra|Kuudra|Crimson Leggings|2.96%
+Kuudra|Kuudra|Fervor Boots|2.96%
+Kuudra|Kuudra|Fervor Helmet|2.96%
+Kuudra|Kuudra|Fervor Chestplate|2.96%
+Kuudra|Kuudra|Fervor Leggings|2.96%
+Kuudra|Kuudra|Hollow Boots|2.96%
+Kuudra|Kuudra|Hollow Chestplate|2.96%
+Kuudra|Kuudra|Hollow Helmet|2.96%
+Kuudra|Kuudra|Hollow Leggings|2.96%
+Kuudra|Kuudra|Terror Boots|2.96%
+Kuudra|Kuudra|Terror Chestplate|2.96%
+Kuudra|Kuudra|Terror Leggings|2.96%
+Kuudra|Kuudra|Terror Helmet|2.96%
+Kuudra|Kuudra|Inferno 1|0.38%
+Kuudra|Kuudra|Fatal Tempo 1|0.22%
+Kuudra|Kuudra|Dusty Travel Scroll to the Kuudra Skull|0.87%
+Kuudra|Kuudra|Kuudra Mandible|1.75%
+Kuudra|Kuudra|Wheel of Fate|2.68%
+Kuudra|Kuudra|Strong Mana 5|9.62%
+Kuudra|Kuudra|Hardened Mana 5|9.62%
+Kuudra|Kuudra|Ferocious Mana 5|9.62%
+Kuudra|Kuudra|Mana Vampire 5|9.62%
+Fishing|Water|Fish Affinity Talisman|30%
+Fishing|Water|Water Hydra Head|14%
+Fishing|Water|Titanoboa Shed|0.2%
+Fishing|Water|Snake Eyes|0.11%
+Fishing|Water|Prince's Crown Jewel|0.25%
+Fishing|Water|Rare Flying Fish|4%
+Fishing|Water|Epic Flying Fish|2%
+Fishing|Water|Legendary Flying Fish|0.5%
+Fishing|Water|Emperors Skull|20%
+Fishing|Water|Mound of Seagrass|2%
+Fishing|Water|Vibrant Coral|0.5%
+Fishing|Water|Baby Yeti|2%
+Fishing|Water|True Ice|1%
+Fishing|Water|Walnut|10%
+Fishing|Water|Lucky Hoof|1%
+Fishing|Water|Deep Sea Orb|varies
+Fishing|Water|Spooky Hook|1%
+Fishing|Water|Vampire Fang|10%
+Fishing|Water|Shredded Line|1%
+Fishing|Water|Great White Shark Tooth|10%
+Fishing|Water|Tiger Shark Tooth|10%
+Fishing|Water|Blue Shark Tooth|10%
+Fishing|Water|Nurse Shark Tooth|10%
+Fishing|Water|Epic Megalodon|1%
+Fishing|Water|Legendary Megalodon|1%
+Fishing|Water|Ink Splat|4%
+Fishing|Water|Broken Radar|1%
+Fishing|Water|Edible Seaweed|0.1%
+Fishing|Water|Octopus Tendril|0.1%
+Fishing|Water|Troubled Bubble|0.2%
+Fishing|Water|Tiki Mask|0.1%
+Fishing|Water|Rabbit Hat|25%
+Fishing|Water|Lucky Clover Core|0.66%
+Fishing|Water|Squid Boots|1%
+Fishing|Water|Distant Echo|1%
+Fishing|Water|Isopod Husk|2%
+Fishing|Water|Reinforced Netting|1%
+Fishing|Water|Water Hyacinth|1%
+Fishing|Lava|Chain of End Times|1%
+Fishing|Lava|Brimstone Handle|0.5%
+Fishing|Lava|Burnt Texts|0.25%
+Fishing|Lava|Radioactive Vial|0.5%
+Fishing|Lava|Scuttler Shell|0.1%
+Fishing|Lava|Severed Pincer|0.2%
+Fishing|Lava|Flash 1|1.5%
+Fishing|Lava|Taurus Helmet|2%
+Fishing|Lava|Staff of the Volcano|5%
+Fishing|Lava|Flaming Chestplate|2%
+Fishing|Lava|Magmarizer 6|0.50%
+Fishing|Lava|Charm 1|1%
+Fishing|Lava|Fire Protection 6|0.50%
+Fishing|Lava|Pitchin' Koi|0.4%
+Fishing|Lava|Blade of the Volcano|5%
+Fishing|Lava|Moogma Leggings|2%
+Fishing|Lava|Slug Boots|2%
+Fishing|Lava|Singed Powder|1%
+Fishing|Lava|Seared Escargot|4%
+Fishing|Lava|Fried Feather|10%
+Fishing|Lava|Magma Core|0.5%
+Mining|Crystal Nucleus|Divan's Alloy|0.0055336%
+Mining|Crystal Nucleus|Quick Claw|0.0162754%
+Mining|Crystal Nucleus|Recall Potion|0.081377%
+Mining|Crystal Nucleus|Precious Pearl|0.1627541%
+Mining|Crystal Nucleus|Claw Fossil|0.1627541%
+Mining|Crystal Nucleus|Gemstone Mixture|0.2278557%
+Mining|Crystal Nucleus|Fortune 4|0.2278557%
+Mining|Crystal Nucleus|Jaderald|0.4719868%
+Mining|Crystal Nucleus|Dwarven O's Gemstone Grahams|0.4719868%
+Mining|Crystal Nucleus|Helix Fossil|1.3020325%
+Mining|Crystal Nucleus|Lapidary 1|1.3010325%
+Mining|Crystal Nucleus|Divan Fragment|1.9530487%
+Mining|Crystal Nucleus|Pickonimbus 2000|3.2550812%
+Mining|Crystal Nucleus|Flawless Gemstone|0.0923%
+Mining|Corpses|Ice Cold 1|6.55%
+Mining|Corpses|Frozen Scute|0.34%
+Mining|Corpses|Dwarven O's Metallic Minis|1.67%
+Mining|Corpses|Caged Wisp|1.83%
+Mining|Corpses|Shattered Locket|0.92%
+Mining|Misc|Dwarven O's Block Bran|10%
+Mining|Misc|Rare Scatha Pet|0.24%
+Mining|Misc|Epic Scatha Pet|0.12%
+Mining|Misc|Legendary Scatha Pet|0.04%
+Mining|Pets|Epic Bal|0.0126%
+Mining|Pets|Legendary Bal|0.005%
+Misc|Pets|Common Enderman|0.05%
+Misc|Pets|Uncommon Enderman|0.05%
+Misc|Pets|Rare Enderman|0.1%
+Misc|Pets|Epic Enderman|0.01%
+Misc|Pets|Legendary Enderman|0.00006%
+Misc|Pets|Epic Hound|0.003%
+Misc|Pets|Legendary Hound|0.001%
+Misc|Pets|Common Squid|0.0139%
+Misc|Pets|Uncommon Squid|0.0105%
+Misc|Pets|Rare Squid|0.0070%
+Misc|Pets|Epic Squid|0.0035%
+Misc|Pets|Legendary Squid|0.0017%
+Misc|Pets|Legendary Rat|0.2%
+Misc|Pets|Epic Magma Cube|1.5%
+Misc|Pets|Legendary Magma Cube|0.4%
+Misc|Pets|Epic Tarantula|2%
+Misc|Pets|Legendary Tarantula|2%
+Misc|Ender Dragons|Epic Ender Dragon|varies
+Misc|Ender Dragons|Legendary Ender Dragon|varies
+Misc|Ender Dragons|Dragon Horn|30%
+Misc|Ender Dragons|Aspect of the Dragon|varies
+Misc|Ender Dragons|Dragon Claw|varies
+Misc|Ender Dragons|Dragon Scale|30%
+Misc|Ender Dragons|Travel Scroll to Dragon's Nest|35%
+Misc|Endstone Protector|Tier Boost Core|0.2%
+Misc|Endstone Protector|Legendary Golem|0.6%
+Misc|Endstone Protector|Epic Golem|2%
+Misc|Diana|Hilt of Revelations|0.25%
+Misc|Diana|Crochet Tiger Plushie|0.05%
+Misc|Diana|Cretan Urn|0.2%
+Misc|Diana|Antique Remedies|0.35%
+Misc|Diana|Dwarf Turtle Shelmet|0.35%
+Misc|Diana|Daedalus Stick|0.04%
+Misc|Diana|Minos Relic|0.02%
+Misc|Diana|Brain Food|0.25%
+Misc|Diana|Looting 7|0.50%
+Misc|Diana|Chimera 1|1%
+Misc|Diana|Fateful Stinger|1.50%
+Misc|Diana|Manti-core|0.75%
+Misc|Diana|Crown of Greed|2%
+Misc|Diana|Shimmering Wool|0.75%
+Misc|Garden|Green Bandana|0.0878%
+Misc|Garden|Atmospheric Filter|0.5%
+Misc|Garden|Pesterminator 1|7%
+Misc|Garden|Chirping Stereo|1%
+Misc|Garden|Bookworm's Favorite Book|4%
+Misc|Garden|Squeaky Mousemat|1%
+Misc|Garden|Squeaky Toy|5%
+Misc|Garden|Fire in a Bottle|2%
+Misc|Garden|Beady Eyes|3%
+Misc|Garden|Locust Larva|4%
+Misc|Garden|Sunset 1|35%
+Misc|Garden|Clipped Wings|2%
+Misc|Garden|Wriggling Larva|1%
+Misc|Garden|Mantid Claw|2%
+Misc|Garden|Epic Slug|1%
+Misc|Garden|Legendary Slug|0.2%
+Misc|Arachne|Arachne's Helmet|10%
+Misc|Arachne|Arachne's Leggings|10%
+Misc|Arachne|Arachne's Chestplate|10%
+Misc|Arachne|Arachne's Boots|10%
+Misc|Arachne|Arachne's Fang|10%
+Misc|Arachne|Arachne's Necklace|2.50%
+Misc|Arachne|Arachne's Cloak|2.50%
+Misc|Arachne|Arachne's Belt|2.50%
+Misc|Arachne|Arachne's Gloves|2.50%
+Misc|Arachne|Arack|25%
+Misc|Combat|Epic Combat EXP Boost|0.002%
+Misc|Combat|Rare Combat EXP Boost|0.01%
+Misc|Combat|Runebook|0.10%
+Misc|Enchanting|Guardian Pet|0.0263%
+Misc|Shiny Pigs|Enchanted Baked Potato|0.48%
+Misc|Shiny Pigs|Enchanted Cooked Porkchop|0.48%
+Misc|Shiny Pigs|Farming For Dummies|4.80%
+Misc|Shiny Pigs|Potato Spreading|1.44%
+Misc|Shiny Pigs|Harvesting 6|0.96%
+Misc|Shiny Pigs|Flying Pig|0.14%
+Misc|Shiny Pigs|Blood God Crest|0.10%
+Misc|Shiny Pigs|Potato Talisman|0.05%

@@ -1,0 +1,440 @@
+package com.droptracker.test;
+
+import com.droptracker.client.DropData;
+import com.droptracker.client.DropDetector;
+import com.droptracker.client.DropTrackerScreen;
+import com.droptracker.client.HudEditScreen;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Plays through every way the tracker can tick a drop off, in a real singleplayer world.
+ * The server is made to look like Hypixel: a SKYBLOCK scoreboard, and items with Skyblock IDs.
+ */
+public class DropTrackerClientTest implements FabricClientGameTest {
+	private final List<String> failures = new ArrayList<>();
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		// Pretend another mod (a chat filter) hides INSANE drop messages. The tracker must still see them.
+		ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) -> !message.getString().contains("INSANE DROP!"));
+
+		// ---- Progress safety (1.1) ----
+		java.nio.file.Path config = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir();
+		java.nio.file.Path save = config.resolve("raredroptracker.json");
+		try {
+			// A save file exactly as version 1.0 writes it: no theme/size settings, a few drops found.
+			java.nio.file.Files.writeString(save, """
+					{
+					  "entries": [
+					    {"name": "Warden Heart", "category": "Slayers", "source": "Revenant Horror", "rate": "0.014%",
+					     "checked": true, "pinned": true, "count": 3, "obtainedAt": 1764400000000, "rarity": "CRAZY RARE",
+					     "itemId": "WARDEN_HEART", "icon": ""},
+					    {"name": "Crown of Green", "category": "Misc", "source": "Diana", "rate": "2%",
+					     "checked": true, "pinned": false, "count": 2, "obtainedAt": 1764400000000, "rarity": "RARE",
+					     "itemId": "", "icon": ""},
+					    {"name": "My Custom Thing", "category": "Custom", "source": "", "rate": "",
+					     "checked": true, "pinned": false, "count": 1, "obtainedAt": 1764400000000, "rarity": "",
+					     "itemId": "", "icon": ""}
+					  ],
+					  "log": [{"rarity": "CRAZY RARE", "item": "Warden Heart", "time": 1764400000000}],
+					  "hudEnabled": true, "scanInventory": true, "hideCheckedOnHud": false, "onlySkyblock": true,
+					  "hudX": 30, "hudY": 40, "hudScale": 1.25, "lastTab": "Slayers",
+					  "expanded": ["Slayers/Revenant Horror"]
+					}
+					""");
+			java.nio.file.Files.deleteIfExists(DropData.backupDir().resolve("before-reset.json"));
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+		context.runOnClient(mc -> {
+			DropData.reloadFromDisk();
+			DropData d = DropData.get();
+			DropData.Entry warden = find("Warden Heart");
+			check(warden != null && warden.checked && warden.count == 3 && warden.pinned && warden.rarity.equals("CRAZY RARE"),
+					"1.0 save: Warden Heart progress kept");
+			DropData.Entry mine = find("My Custom Thing");
+			check(mine != null && mine.checked && mine.category.equals(DropData.CUSTOM), "1.0 save: your own item kept");
+			check(d.hudX == 30 && d.hudY == 40 && d.hudScale == 1.25f && d.expanded.contains("Slayers/Revenant Horror"),
+					"1.0 save: HUD position, size and open dropdowns kept");
+			check(d.theme.equals("Violet") && d.menuScale == 1.0f && d.panelOpacity == 95, "1.0 save: new settings start at defaults");
+			check(d.entries.size() >= 330, "1.0 save: catalogue merged in (" + d.entries.size() + ")");
+			DropData.Entry greed = find("Crown of Greed");
+			check(greed != null && greed.checked && greed.count == 2 && find("Crown of Green") == null,
+					"old Crown of Green progress moved to Crown of Greed");
+			try (var files = java.nio.file.Files.list(DropData.backupDir())) {
+				check(files.anyMatch(f -> f.getFileName().toString().startsWith("progress-")), "daily backup written");
+			} catch (java.io.IOException e) {
+				check(false, "daily backup written (" + e + ")");
+			}
+		});
+
+		// A damaged save file falls back to the newest backup instead of starting over.
+		try {
+			java.nio.file.Files.writeString(save, "{ this is not valid json ]]]");
+		} catch (java.io.IOException e) {
+			throw new RuntimeException(e);
+		}
+		context.runOnClient(mc -> {
+			DropData.reloadFromDisk();
+			DropData.Entry warden = find("Warden Heart");
+			check(warden != null && warden.checked && warden.count == 3, "damaged save file: progress restored from backup");
+			check(java.nio.file.Files.exists(save.resolveSibling("raredroptracker.broken.json")), "damaged save file kept for inspection");
+		});
+
+		// Reset can be undone.
+		context.runOnClient(mc -> {
+			DropData.get().resetAll();
+			check(!find("Warden Heart").checked, "reset unticks everything");
+			// A drop found after the reset must survive the undo.
+			DropDetector.markObtained(find("Severed Hand"), "RARE", 1);
+			check(DropData.canUndoReset() && DropData.undoReset(), "undo reset available and works");
+			DropData.Entry warden = find("Warden Heart");
+			check(warden.checked && warden.count == 3, "undo reset brings Warden Heart back");
+			check(find("Severed Hand").checked, "undo reset keeps a drop found after the reset");
+			// Clean slate for the drop tests below.
+			DropData data = DropData.get();
+			data.resetAll();
+			data.log.clear();
+			check(data.entries.size() >= 329, "catalogue loaded (" + data.entries.size() + " entries)");
+		});
+
+		try (TestSingleplayerContext sp = context.worldBuilder().create()) {
+			context.waitTicks(40);
+			var server = sp.getServer();
+
+			// 1. Not on Skyblock yet: a drop message must be ignored.
+			server.runCommand("tellraw @a \"RARE DROP! Scythe Blade (+150% ✯ Magic Find)\"");
+			context.waitTicks(10);
+			check(!entry(context, "Scythe Blade").checked, "ignored drops while not on Skyblock");
+
+			// Make the sidebar say SKYBLOCK, like Hypixel.
+			server.runCommand("scoreboard objectives add sb dummy \"SKYBLOCK\"");
+			server.runCommand("scoreboard objectives setdisplay sidebar sb");
+			context.waitTicks(10);
+
+			// 2. Chat drop.
+			server.runCommand("tellraw @a \"CRAZY RARE DROP! (Warden Heart) (+300% ✯ Magic Find)\"");
+			context.waitTicks(10);
+			DropData.Entry warden = entry(context, "Warden Heart");
+			check(warden.checked && warden.count == 1 && warden.rarity.equals("CRAZY RARE"), "chat drop ticks Warden Heart");
+
+			// 3. Enchanted book with roman numerals in chat matches "Looting 7".
+			server.runCommand("tellraw @a \"RARE DROP! Enchanted Book (Looting VII)\"");
+			context.waitTicks(10);
+			check(entry(context, "Looting 7").checked, "roman numerals: Looting VII -> Looting 7");
+
+			// 4. Message hidden by another mod still counts.
+			server.runCommand("tellraw @a \"INSANE DROP! Dark Claymore\"");
+			context.waitTicks(10);
+			check(entry(context, "Dark Claymore").checked, "drop hidden by another chat mod still counts");
+
+			// 5. Pet drop: rarity only shown as colour (dark purple = epic).
+			server.runCommand("tellraw @a [{\"text\":\"PET DROP! \",\"color\":\"gold\",\"bold\":true},{\"text\":\"Enderman\",\"color\":\"dark_purple\"}]");
+			context.waitTicks(10);
+			check(entry(context, "Epic Enderman").checked, "pet drop colour -> Epic Enderman");
+			check(!entry(context, "Legendary Enderman").checked, "pet drop doesn't tick the wrong rarity");
+			// 1.2 review: entries named "... Pet" tick from "PET DROP! Scatha" (blue = rare).
+			server.runCommand("tellraw @a [{\"text\":\"PET DROP! \",\"color\":\"gold\",\"bold\":true},{\"text\":\"Scatha\",\"color\":\"blue\"}]");
+			context.waitTicks(10);
+			check(entry(context, "Rare Scatha Pet").checked, "PET DROP! Scatha (blue) -> Rare Scatha Pet");
+			check(!entry(context, "Epic Scatha Pet").checked, "... and not Epic Scatha Pet");
+
+			// 1.2 review: the longest name wins, so this doesn't also tick "Recombobulator".
+			server.runCommand("tellraw @a \"RARE DROP! Auto Recombobulator 3000\"");
+			context.waitTicks(10);
+			check(entry(context, "Auto Recombobulator").checked, "Auto Recombobulator 3000 ticks Auto Recombobulator");
+			check(!entry(context, "Recombobulator").checked, "... and not Recombobulator");
+
+			// 1.2 review: Hypixel's spelling differs from the list's ("Aspect of the Dragons").
+			server.runCommand("tellraw @a \"RARE DROP! Aspect of the Dragons\"");
+			context.waitTicks(10);
+			check(entry(context, "Aspect of the Dragon").checked, "Hypixel spelling Aspect of the Dragons ticks Aspect of the Dragon");
+			// 1.2.1: rarity read from the item's colour (blue = rare).
+			server.runCommand("tellraw @a [{\"text\":\"RARE DROP! \",\"color\":\"aqua\",\"bold\":true},{\"text\":\"Combat Exp Boost\",\"color\":\"blue\"}]");
+			context.waitTicks(10);
+			check(entry(context, "Rare Combat EXP Boost").checked, "blue Combat Exp Boost ticks Rare Combat EXP Boost");
+			check(!entry(context, "Epic Combat EXP Boost").checked, "... and not Epic Combat EXP Boost");
+
+			// 1.2.1: Crystal Nucleus loot bundle lines.
+			server.runCommand("tellraw @a \"  CRYSTAL NUCLEUS LOOT BUNDLE\"");
+			server.runCommand("tellraw @a \"    Flawless Jade Gemstone x2\"");
+			server.runCommand("tellraw @a \"    Enchanted Book (Fortune IV)\"");
+			context.waitTicks(10);
+			DropData.Entry flawless = entry(context, "Flawless Gemstone");
+			check(flawless.checked && flawless.count == 2, "Crystal Nucleus: Flawless Jade Gemstone x2 ticks Flawless Gemstone (count=" + flawless.count + ")");
+			check(entry(context, "Fortune 4").checked, "Crystal Nucleus: Fortune IV book ticks Fortune 4");
+			context.waitTicks(80);
+			server.runCommand("tellraw @a \"    Flawless Ruby Gemstone x1\"");
+			context.waitTicks(10);
+			check(entry(context, "Flawless Gemstone").count == 2, "lines long after the bundle don't count");
+
+			// 1.2.1: a drop counted from chat isn't counted again when it lands in a sack.
+			server.runCommand("tellraw @a \"RARE DROP! Crown of Greed\"");
+			server.runCommand("tellraw @a {\"text\":\"[Sacks] +1 item. (Last 5s.)\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"Added items:\\n  +1 Crown of Greed (Diana Sack)\"}}");
+			context.waitTicks(10);
+			check(entry(context, "Crown of Greed").count == 1, "chat drop + sack message counts once (count=" + entry(context, "Crown of Greed").count + ")");
+
+			// 6. Sacks: the drop is only listed in the hover text.
+			server.runCommand("tellraw @a {\"text\":\"[Sacks] +1 item. (Last 5s.)\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"Added items:\\n  +1 Summoning Eye (Combat Sack)\\n  +64 Ender Pearl (Combat Sack)\"}}");
+			context.waitTicks(10);
+			DropData.Entry eye = entry(context, "Summoning Eye");
+			check(eye.checked && eye.rarity.equals("SACK"), "sack message ticks Summoning Eye");
+
+			// 7. Pickup matched by Skyblock ID (the display name is deliberately different).
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"JUDGEMENT_CORE\"},custom_name={text:\"Weird Name\",color:\"light_purple\",italic:false}]");
+			context.waitTicks(30);
+			DropData.Entry core = entry(context, "Judgement Core");
+			check(core.checked && core.count == 1, "pickup by Skyblock ID ticks Judgement Core");
+			check(!core.icon.isEmpty(), "icon captured for Judgement Core");
+			check("JUDGEMENT_CORE".equals(core.itemId), "item ID learned");
+
+			// 8. Enchanted book in the inventory, by its enchantment ID.
+			server.runCommand("give @p minecraft:enchanted_book[custom_data={id:\"ENCHANTED_BOOK\",enchantments:{ultimate_chimera:1}}]");
+			context.waitTicks(30);
+			check(entry(context, "Chimera 1").checked, "book pickup ENCHANTMENT_ULTIMATE_CHIMERA_1 -> Chimera 1");
+
+			// 9. Pet in the inventory, by its petInfo.
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"PET\",petInfo:'{\"type\":\"SQUID\",\"tier\":\"LEGENDARY\"}'},custom_name=\"[Lvl 1] Squid\"]");
+			context.waitTicks(30);
+			check(entry(context, "Legendary Squid").checked, "pet pickup -> Legendary Squid");
+			check(!entry(context, "Epic Squid").checked, "pet pickup doesn't tick Epic Squid");
+
+			// 10. Chat drop followed by pickup of the same item counts once.
+			server.runCommand("tellraw @a \"RARE DROP! Scythe Blade (+150% ✯ Magic Find)\"");
+			context.waitTicks(5);
+			server.runCommand("give @p minecraft:rotten_flesh[custom_data={id:\"SCYTHE_BLADE\"},custom_name=\"Scythe Blade\"]");
+			context.waitTicks(30);
+			DropData.Entry scythe = entry(context, "Scythe Blade");
+			check(scythe.checked && scythe.count == 1, "chat + pickup of the same drop counts once (count=" + scythe.count + ")");
+
+			// 11. Items that stay in the inventory aren't counted again on later scans.
+			context.waitTicks(30);
+			check(entry(context, "Judgement Core").count == 1, "items already held aren't counted again");
+
+			// 13. Taking an item out of your sacks (/gfs) isn't a drop.
+			server.runCommand("tellraw @a \"Moved 1 Overflux Capacitor from your Sacks to your inventory.\"");
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"OVERFLUX_CAPACITOR\"},custom_name=\"Overflux Capacitor\"]");
+			context.waitTicks(40);
+			check(!entry(context, "Overflux Capacitor").checked, "/gfs from sacks doesn't tick Overflux Capacitor");
+
+			// 13b. Auction House purchase, with the exact wording recorded on Hypixel.
+			context.waitTicks(120); // let the /gfs pause run out first, so only these messages are tested
+			server.runCommand("tellraw @a \"You purchased [Lvl 1] Enderman for 9,000 coins!\"");
+			server.runCommand("tellraw @a \"You claimed [Lvl 1] Enderman from someone's auction!\"");
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"PET\",petInfo:'{\"type\":\"ENDERMAN\",\"tier\":\"COMMON\"}'},custom_name=\"[Lvl 1] Enderman\"]");
+			context.waitTicks(40);
+			check(!entry(context, "Common Enderman").checked, "Auction House purchase doesn't tick Common Enderman");
+
+			// 14. Buying from the Bazaar isn't a drop.
+			server.runCommand("tellraw @a \"[Bazaar] Bought 1x Severed Hand for 1,000,000 coins!\"");
+			server.runCommand("give @p minecraft:bone[custom_data={id:\"SEVERED_HAND\"},custom_name=\"Severed Hand\"]");
+			context.waitTicks(40);
+			check(!entry(context, "Severed Hand").checked, "Bazaar purchase doesn't tick Severed Hand");
+
+			// 15. Claiming the item stash isn't a drop.
+			server.runCommand("tellraw @a \"You picked up 1 item from your item stash!\"");
+			server.runCommand("give @p minecraft:egg[custom_data={id:\"RED_CLAW_EGG\"},custom_name=\"Red Claw Egg\"]");
+			context.waitTicks(40);
+			check(!entry(context, "Red Claw Egg").checked, "item stash doesn't tick Red Claw Egg");
+
+			// 16. After those few seconds, real pickups count again.
+			context.waitTicks(100);
+			server.runCommand("give @p minecraft:ender_eye[custom_data={id:\"ENDSTONE_IDOL\"},custom_name=\"Endstone Idol\"]");
+			context.waitTicks(30);
+			check(entry(context, "Endstone Idol").checked, "pickups count again after the pause");
+
+			// 17. /droptracker debug records chat with hover text.
+			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
+			server.runCommand("tellraw @a {\"text\":\"[Sacks] -1 item.\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"Removed items:\\n  -1 Test Item (Combat Sack)\"}}");
+			context.waitTicks(10);
+			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
+			String chatLog;
+			try {
+				chatLog = java.nio.file.Files.readString(com.droptracker.client.ChatRecorder.file());
+			} catch (java.io.IOException e) {
+				chatLog = "";
+			}
+			check(chatLog.contains("[Sacks] -1 item.") && chatLog.contains("-1 Test Item (Combat Sack)"), "debug recorder saves message and hover text");
+
+			// 12. Add the held item by hand. Wait out the pause from the [Sacks] -1 line above first,
+			// so this really checks that the held item is not counted.
+			context.waitTicks(120);
+			server.runCommand("item replace entity @p weapon.mainhand with minecraft:iron_sword[custom_data={id:\"HYPERION\"},custom_name=\"Hyperion\"]");
+			context.waitTicks(5);
+			context.runOnClient(DropDetector::addHeldItem);
+			DropData.Entry hype = entry(context, "Hyperion");
+			check(hype != null && "HYPERION".equals(hype.itemId) && hype.pinned && !hype.icon.isEmpty(), "+ Held adds Hyperion with ID, icon and pin");
+			context.waitTicks(30);
+			check(!entry(context, "Hyperion").checked, "+ Held doesn't count the held item as a new drop");
+
+			// 1.2: every catalogue drop has an icon before you've ever had it.
+			context.runOnClient(mc -> {
+				check(com.droptracker.client.CatalogIcons.size() == 329, "icon list has all 329 drops (" + com.droptracker.client.CatalogIcons.size() + ")");
+				List<String> noIcon = new ArrayList<>();
+				for (DropData.Entry e : DropData.get().entries) {
+					if (!e.category.equals(DropData.CUSTOM) && e.iconStack() == null) noIcon.add(e.name);
+				}
+				check(noIcon.isEmpty(), "every catalogue drop has an icon (missing: " + noIcon + ")");
+				var cat = find("Revenant Catalyst").iconStack();
+				check(cat != null && cat.is(net.minecraft.world.item.Items.PAPER), "Revenant Catalyst falls back to paper without Hypixel's pack");
+				var smite = find("Smite 6").iconStack();
+				check(smite != null && smite.is(net.minecraft.world.item.Items.ENCHANTED_BOOK) && smite.hasFoil(), "Smite 6 is a shiny enchanted book");
+				var boots = find("Arachne's Boots").iconStack();
+				check(boots != null && boots.has(net.minecraft.core.component.DataComponents.DYED_COLOR), "Arachne's Boots are dyed leather");
+				var head = find("Beheaded Horror").iconStack();
+				check(head != null && head.is(net.minecraft.world.item.Items.PLAYER_HEAD)
+						&& head.has(net.minecraft.core.component.DataComponents.PROFILE), "Beheaded Horror is a textured head");
+			});
+
+			// 1.2: the catalogue's Skyblock ID matches an item whose name differs from the checklist name.
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"SHARD_OF_THE_SHREDDED\"},custom_name=\"Something Else\"]");
+			context.waitTicks(30);
+			check(entry(context, "Shredded Sinew").checked, "catalogue ID SHARD_OF_THE_SHREDDED ticks Shredded Sinew");
+			// 1.2 review: an item whose ID is known to be different doesn't count by a similar name.
+			server.runCommand("give @p minecraft:diamond_sword[custom_data={id:\"WITHER_BLADE\"},custom_name=\"Necron's Handle Display\"]");
+			context.waitTicks(30);
+			check(!entry(context, "Necron's Handle").checked, "an item with another ID doesn't tick Necron's Handle by name");
+
+			// 1.2 review: Master Mode drops carry a STARRED_ ID.
+			server.runCommand("give @p minecraft:diamond_sword[custom_data={id:\"STARRED_SHADOW_FURY\"},custom_name=\"Shadow Fury\"]");
+			context.waitTicks(30);
+			check(entry(context, "Shadow Fury").checked, "STARRED_SHADOW_FURY ticks Shadow Fury");
+			// 1.2.1: any flawless gem picked up counts, by ID.
+			context.waitTicks(100);
+			server.runCommand("give @p minecraft:paper[custom_data={id:\"FLAWLESS_TOPAZ_GEM\"},custom_name=\"Flawless Topaz Gemstone\"]");
+			context.waitTicks(30);
+			check(entry(context, "Flawless Gemstone").count == 3, "picking up a Flawless Topaz Gemstone counts (count=" + entry(context, "Flawless Gemstone").count + ")");
+
+			// 1.2.1: deleting an item writes a backup first.
+			context.runOnClient(mc -> {
+				DropData data = DropData.get();
+				DropData.Entry mine = find("My Custom Thing");
+				if (mine != null) data.remove(mine);
+				try (var files = java.nio.file.Files.list(DropData.backupDir())) {
+					check(files.anyMatch(f -> f.getFileName().toString().startsWith("change-") && f.getFileName().toString().endsWith("-delete.json")),
+							"deleting an item writes a backup first");
+				} catch (java.io.IOException e) {
+					check(false, "deleting an item writes a backup first (" + e + ")");
+				}
+			});
+
+			// 1.2.1: the debug log leaves out private and player chat.
+			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
+			server.runCommand("tellraw @a \"From [MVP+] Friend: secret stuff\"");
+			server.runCommand("tellraw @a \"[VIP] Someone: hello\"");
+			server.runCommand("tellraw @a \"RARE DROP! Something Public\"");
+			context.waitTicks(10);
+			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
+			String privLog;
+			try {
+				privLog = java.nio.file.Files.readString(com.droptracker.client.ChatRecorder.file());
+			} catch (java.io.IOException e) {
+				privLog = "";
+			}
+			check(!privLog.contains("secret stuff") && !privLog.contains("hello") && privLog.contains("Something Public"),
+					"debug log skips private and player chat");
+
+			// Progress survives a restart: forget the in-memory copy and read the file again.
+			context.runOnClient(mc -> {
+				DropData.get().save();
+				DropData.reloadFromDisk();
+				DropData.Entry savedCore = find("Judgement Core");
+				check(savedCore.checked && savedCore.count == 1 && !savedCore.icon.isEmpty() && "JUDGEMENT_CORE".equals(savedCore.itemId),
+						"progress, icon and ID survive a restart");
+				check(find("Summoning Eye").checked && find("Epic Enderman").checked, "chat/sack/pet ticks survive a restart");
+			});
+
+			// Pin a few for the HUD screenshot.
+			context.runOnClient(mc -> {
+				for (String n : new String[] {"Warden Heart", "Judgement Core", "Summoning Eye", "Necron's Handle", "Chimera 1"}) {
+					find(n).pinned = true;
+				}
+				DropData.get().save();
+			});
+
+			// Screenshots for a human to look at.
+			context.waitTicks(160); // let the drop pop-ups fade so they don't cover the screenshots
+			context.takeScreenshot("drop-tracker-hud");
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-checklist");
+			context.runOnClient(mc -> {
+				DropData.get().lastTab = "Slayers";
+				DropData.get().expanded.add("Slayers/Revenant Horror");
+			});
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-slayers-tab");
+			context.runOnClient(mc -> DropData.get().lastTab = "Pinned");
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-pinned");
+			context.runOnClient(mc -> DropData.get().lastTab = "Recent");
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-recent");
+			context.setScreen(() -> new com.droptracker.client.SettingsScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-settings");
+
+			// Themes and sizes.
+			setLook(context, "Ocean", 0.85f, 95, "Slayers");
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-theme-ocean-85");
+			setLook(context, "Sunset", 1.0f, 70, "Pinned");
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-theme-sunset-seethrough");
+			setLook(context, "Emerald", 0.75f, 95, "All");
+			context.setScreen(() -> new com.droptracker.client.SettingsScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-settings-emerald-75");
+			setLook(context, "Violet", 1.0f, 95, "All");
+			context.runOnClient(mc -> DropData.get().lastTab = "All");
+			context.setScreen(() -> new HudEditScreen(null));
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-hud-editor");
+			context.setScreen(() -> null);
+		}
+
+		if (!failures.isEmpty()) {
+			throw new AssertionError("Drop tracker test failures:\n - " + String.join("\n - ", failures));
+		}
+		System.out.println("[DropTrackerTest] ALL CHECKS PASSED");
+	}
+
+	private static void setLook(ClientGameTestContext context, String theme, float scale, int opacity, String tab) {
+		context.runOnClient(mc -> {
+			DropData d = DropData.get();
+			d.theme = theme;
+			d.menuScale = scale;
+			d.panelOpacity = opacity;
+			d.lastTab = tab;
+			com.droptracker.client.RareDropTrackerClient.applyTheme(theme);
+		});
+	}
+
+	private void check(boolean ok, String what) {
+		System.out.println("[DropTrackerTest] " + (ok ? "PASS " : "FAIL ") + what);
+		if (!ok) failures.add(what);
+	}
+
+	private static DropData.Entry find(String name) {
+		String key = DropData.normalize(name);
+		for (DropData.Entry e : DropData.get().entries) {
+			if (e.key().equals(key)) return e;
+		}
+		return null;
+	}
+
+	private static DropData.Entry entry(ClientGameTestContext context, String name) {
+		return context.computeOnClient(mc -> find(name));
+	}
+}

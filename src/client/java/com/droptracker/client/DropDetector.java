@@ -1,0 +1,403 @@
+package com.droptracker.client;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Watches chat, sack messages and inventory pickups, and ticks checklist entries off.
+ * Uses only Fabric API events (no mixins), never cancels or edits messages, and catches its own
+ * errors, so it can't interfere with other mods that also read chat.
+ */
+public final class DropDetector {
+	/**
+	 * Hypixel drop lines, for example:
+	 * "RARE DROP! Enchanted Ender Pearl (+201% ✯ Magic Find)"
+	 * "CRAZY RARE DROP! (Warden Heart) (+300% ✯ Magic Find)"
+	 * "PET DROP! Legendary Ender Dragon"
+	 */
+	private static final Pattern DROP = Pattern.compile("^([A-Z][A-Z ]*?) (DROP|REWARD)! *(.+)$");
+	private static final Pattern MAGIC_FIND = Pattern.compile("\\s*\\(\\+[^)]*\\)\\s*$");
+	private static final Pattern AMOUNT = Pattern.compile("\\s*x\\d[\\d,]*\\s*$");
+	/** One line of the [Sacks] hover text: "  +1 Judgement Core (Combat Sack)". */
+	private static final Pattern SACK_LINE = Pattern.compile("^\\s*\\+([\\d,]+) (.+?) \\((.+?)\\)\\s*$");
+	/** A pickup within this long of a chat/sack message for the same item is the same drop. */
+	private static final long SAME_DROP_MS = 15_000;
+
+	private int tickCounter;
+	/** How many of each checklist item were in the inventory at the last scan. */
+	private final Map<DropData.Entry, Integer> lastCounts = new HashMap<>();
+	/** Checklist items that existed at the last scan; newer ones get counted from the next scan on. */
+	private final java.util.Set<DropData.Entry> knownEntries = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+	private boolean needsBaseline = true;
+	private LocalPlayer lastPlayer;
+	private ClientLevel lastLevel;
+
+	// ---------------------------------------------------------------- chat
+
+	/**
+	 * Messages that mean items are about to land in your inventory without being a drop: taking items out of
+	 * sacks (/gfs), claiming the item stash, Bazaar and Auction House purchases. Matched loosely on purpose,
+	 * since Hypixel's exact wording varies.
+	 */
+	private static final Pattern NOT_A_DROP = Pattern.compile(
+			"(?i)^\\[Bazaar\\]|^\\[Auction\\]|from your sacks|^\\[Sacks\\].*-\\d|item stash|material stash"
+					+ "|^You (claimed|purchased|collected|picked up)\\b|^Moved \\d");
+	/** How long pickups are ignored after one of those messages. */
+	private static final long NOT_A_DROP_MS = 5_000;
+	private long ignorePickupsUntil;
+
+	/** "CRYSTAL NUCLEUS LOOT BUNDLE" is followed by one line per item; those lines count as drops. */
+	private static final Pattern NUCLEUS_HEADER = Pattern.compile("(?i)CRYSTAL NUCLEUS LOOT BUNDLE");
+	private static final long NUCLEUS_LINES_MS = 3_000;
+	private long nucleusLinesUntil;
+
+	/** Called for every game message, including ones another mod chose to hide. */
+	public void onGameMessage(Component message, boolean overlay) {
+		ChatRecorder.record(message, overlay);
+		if (overlay) return;
+		try {
+			if (!active()) return;
+			handleMessage(message);
+		} catch (Exception e) {
+			RareDropTrackerClient.LOGGER.warn("Drop Tracker: could not read a chat message", e);
+		}
+	}
+
+	/** Same as above but skips the Skyblock check, for /droptracker test. */
+	public void testMessage(Component message) {
+		handleMessage(message);
+	}
+
+	private void handleMessage(Component message) {
+		String plain = ChatFormatting.stripFormatting(message.getString());
+		if (plain == null) return;
+		plain = plain.trim();
+		// Our own "[Drop Tracker] Checked off ..." lines come back through chat; never count them.
+		if (plain.startsWith("[Drop Tracker]")) return;
+
+		if (NOT_A_DROP.matcher(plain).find()) {
+			ignorePickupsUntil = System.currentTimeMillis() + NOT_A_DROP_MS;
+		}
+
+		if (plain.startsWith("[Sacks]")) {
+			handleSacks(message);
+			return;
+		}
+
+		if (NUCLEUS_HEADER.matcher(plain).find()) {
+			nucleusLinesUntil = System.currentTimeMillis() + NUCLEUS_LINES_MS;
+			return;
+		}
+
+		Matcher m = DROP.matcher(plain);
+		if (!m.matches()) {
+			if (System.currentTimeMillis() < nucleusLinesUntil && !plain.isEmpty()) {
+				handleNucleusLine(plain);
+			}
+			return;
+		}
+
+		String rarity = m.group(1).trim();
+		String item = cleanItem(m.group(3));
+		DropData data = DropData.get();
+		// Some drops show their rarity only as the item's colour: "PET DROP! Enderman" (purple = epic),
+		// "RARE DROP! Combat Exp Boost" (blue = rare). Try the name with that rarity in front as well;
+		// the longest match wins, so "Epic Combat EXP Boost" beats a plain "Combat Exp Boost".
+		String tier = tierFromColour(message);
+		String withTier = tier != null && !item.toUpperCase(java.util.Locale.ROOT).startsWith(tier)
+				? SkyblockItems.prettyName(tier) + " " + item : item;
+		List<DropData.Entry> hits = bestMatches(data, " " + DropData.normalize(withTier) + " ");
+		data.addLog(rarity, rarity.equals("PET") ? withTier : item);
+		for (DropData.Entry entry : hits) {
+			entry.lastMessageHit = System.currentTimeMillis();
+			markObtained(entry, rarity, 1);
+		}
+		data.save();
+	}
+
+	/** One item line of a Crystal Nucleus loot bundle, e.g. "Flawless Ruby Gemstone x2". */
+	private void handleNucleusLine(String plain) {
+		String item = cleanItem(plain.replaceFirst("^[^A-Za-z0-9(]+", ""));
+		int amount = 1;
+		Matcher x = Pattern.compile("\\sx([\\d,]+)\\s*$").matcher(plain);
+		if (x.find()) amount = parseAmount(x.group(1));
+		DropData data = DropData.get();
+		List<DropData.Entry> hits = bestMatches(data, " " + DropData.normalize(item) + " ");
+		if (hits.isEmpty()) return;
+		data.addLog("NUCLEUS", item + (amount > 1 ? " x" + amount : ""));
+		for (DropData.Entry entry : hits) {
+			entry.lastMessageHit = System.currentTimeMillis();
+			markObtained(entry, "NUCLEUS", amount);
+		}
+		data.save();
+	}
+
+	/** The entries a drop names, keeping only the longest match ("Auto Recombobulator" over "Recombobulator"). */
+	private static java.util.List<DropData.Entry> bestMatches(DropData data, String paddedNormalized) {
+		java.util.List<DropData.Entry> best = new java.util.ArrayList<>();
+		int bestLength = 0;
+		for (DropData.Entry entry : data.entries) {
+			int length = entry.matchLength(paddedNormalized);
+			if (length == 0 || length < bestLength) continue;
+			if (length > bestLength) {
+				best.clear();
+				bestLength = length;
+			}
+			best.add(entry);
+		}
+		return best;
+	}
+
+	/**
+	 * "[Sacks] +3 items. (Last 30s.)" lists the items in its hover text. Rare drops that go straight
+	 * into a sack never reach the inventory, so this is the only place they show up.
+	 */
+	private void handleSacks(Component message) {
+		DropData data = DropData.get();
+		boolean changed = false;
+		for (Component part : message.toFlatList()) {
+			HoverEvent hover = part.getStyle().getHoverEvent();
+			if (!(hover instanceof HoverEvent.ShowText showText)) continue;
+			String text = ChatFormatting.stripFormatting(showText.value().getString());
+			if (text == null) continue;
+			for (String line : text.split("\n")) {
+				Matcher m = SACK_LINE.matcher(line);
+				if (!m.matches()) continue;
+				int amount = parseAmount(m.group(1));
+				String item = m.group(2).trim();
+				for (DropData.Entry entry : bestMatches(data, " " + DropData.normalize(item) + " ")) {
+					long now = System.currentTimeMillis();
+					if (now - entry.lastMessageHit < SAME_DROP_MS && entry.checked) {
+						// The drop message already counted this one; the sack just stored it.
+						entry.lastMessageHit = 0;
+						continue;
+					}
+					data.addLog("SACK", item + (amount > 1 ? " x" + amount : ""));
+					entry.lastMessageHit = now;
+					markObtained(entry, "SACK", amount);
+					changed = true;
+				}
+			}
+		}
+		if (changed) data.save();
+	}
+
+	// ---------------------------------------------------------------- inventory
+
+	public void onTick(Minecraft mc) {
+		try {
+			tickInventory(mc);
+		} catch (Exception e) {
+			RareDropTrackerClient.LOGGER.warn("Drop Tracker: inventory scan failed", e);
+			needsBaseline = true;
+		}
+	}
+
+	private void tickInventory(Minecraft mc) {
+		LocalPlayer player = mc.player;
+		if (player == null || mc.level == null) {
+			needsBaseline = true;
+			return;
+		}
+		// Joining, switching lobbies or changing islands gives a new player/level; start counting fresh.
+		if (player != lastPlayer || mc.level != lastLevel) {
+			lastPlayer = player;
+			lastLevel = mc.level;
+			needsBaseline = true;
+		}
+		// While a chest/menu is open, items moving out of it aren't new drops. Re-count after it closes.
+		Screen screen = mc.gui.screen();
+		if (screen instanceof AbstractContainerScreen<?>
+				&& !(screen instanceof InventoryScreen)
+				&& !(screen instanceof CreativeModeInventoryScreen)) {
+			needsBaseline = true;
+			return;
+		}
+		// Just took items from sacks/stash or bought something: those aren't drops. Re-count afterwards.
+		if (System.currentTimeMillis() < ignorePickupsUntil) {
+			needsBaseline = true;
+			return;
+		}
+		if (++tickCounter < 10) return;
+		tickCounter = 0;
+
+		DropData data = DropData.get();
+		boolean counting = data.scanInventory && active();
+
+		Map<DropData.Entry, Integer> counts = new HashMap<>();
+		boolean changed = false;
+		Inventory inv = player.getInventory();
+		for (int i = 0; i < inv.getContainerSize(); i++) {
+			ItemStack stack = inv.getItem(i);
+			if (stack.isEmpty()) continue;
+			String id = SkyblockItems.skyblockId(stack);
+			String name = DropData.normalize(SkyblockItems.plainName(stack));
+			String padded = " " + name + " ";
+			for (DropData.Entry entry : data.entries) {
+				if (entry.matchesStack(id, padded)) {
+					counts.merge(entry, stack.getCount(), Integer::sum);
+					// Only learn the ID and picture from a sure match, not from a similar name.
+					if (entry.matchesId(id) || entry.isNamed(name)) changed |= entry.learnFrom(stack, id);
+				}
+			}
+		}
+
+		if (counting && !needsBaseline) {
+			long now = System.currentTimeMillis();
+			for (Map.Entry<DropData.Entry, Integer> c : counts.entrySet()) {
+				DropData.Entry entry = c.getKey();
+				// Just added to the list (e.g. with "+ Held"): what you already hold isn't a new drop.
+				if (!knownEntries.contains(entry)) continue;
+				int gained = c.getValue() - lastCounts.getOrDefault(entry, 0);
+				if (gained <= 0) continue;
+				if (now - entry.lastMessageHit < SAME_DROP_MS) {
+					// The chat message already counted this drop.
+					entry.lastMessageHit = 0;
+					continue;
+				}
+				markObtained(entry, "", gained);
+				changed = true;
+			}
+		}
+		lastCounts.clear();
+		lastCounts.putAll(counts);
+		knownEntries.clear();
+		knownEntries.addAll(data.entries);
+		needsBaseline = false;
+		if (changed) data.save();
+	}
+
+	/** Adds the item in your main hand to the checklist, with its Skyblock ID and icon. */
+	public static Component addHeldItem(Minecraft mc) {
+		if (mc.player == null) return Component.literal("You need to be in a world");
+		ItemStack held = mc.player.getMainHandItem();
+		if (held.isEmpty()) return Component.literal("Hold the item you want to add");
+		String id = SkyblockItems.skyblockId(held);
+		String name = SkyblockItems.plainName(held);
+		boolean added = DropData.get().add(name, id == null ? "" : id, held);
+		return Component.literal(added
+				? "Added " + name + (id != null ? " (" + id + ")" : "") + " to the checklist"
+				: name + " is already on the checklist");
+	}
+
+	// ---------------------------------------------------------------- shared
+
+	private static boolean active() {
+		DropData data = DropData.get();
+		return !data.onlySkyblock || SkyblockItems.onSkyblock(Minecraft.getInstance());
+	}
+
+	/** Counts a drop and celebrates if this is the first time it's been ticked. */
+	public static void markObtained(DropData.Entry entry, String rarity, int amount) {
+		entry.count += Math.max(1, amount);
+		if (!rarity.isEmpty()) entry.rarity = rarity;
+		if (entry.checked) return;
+
+		entry.checked = true;
+		DropData.get().newDropFound();
+		entry.obtainedAt = System.currentTimeMillis();
+		entry.flashUntil = System.currentTimeMillis() + 3000;
+		celebrate(entry);
+	}
+
+	private static void celebrate(DropData.Entry entry) {
+		Minecraft mc = Minecraft.getInstance();
+		DropData data = DropData.get();
+		int done = data.checkedCount();
+		int total = data.entries.size();
+
+		if (data.celebrate) {
+			mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F));
+			SystemToast.addOrUpdate(mc.gui.toastManager(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+					Component.literal("✔ " + entry.name).withStyle(ChatFormatting.GOLD),
+					Component.literal("Checklist " + done + "/" + total));
+		}
+		if (mc.player != null) {
+			mc.player.sendSystemMessage(Component.empty()
+					.append(Component.literal("[Drop Tracker] ").withStyle(ChatFormatting.LIGHT_PURPLE))
+					.append(Component.literal("Checked off ").withStyle(ChatFormatting.GRAY))
+					.append(Component.literal(entry.name).withStyle(RarityColors.chat(entry.rarity), ChatFormatting.BOLD))
+					.append(Component.literal(" (" + done + "/" + total + ")").withStyle(ChatFormatting.GRAY)));
+		}
+	}
+
+	private static final Pattern LEGACY_AFTER_DROP = Pattern.compile("DROP!\\s*(?:§[0-9a-fk-or]\\s*)*?§([0-9a-f])");
+
+	/** Reads the pet rarity from the colour of the pet's name: white common ... pink mythic. */
+	private static String tierFromColour(Component message) {
+		// Old-style colour codes inside the text.
+		Matcher legacy = LEGACY_AFTER_DROP.matcher(message.getString());
+		if (legacy.find()) {
+			return tierForColour(ChatFormatting.getByCode(legacy.group(1).charAt(0)));
+		}
+		// Modern styled text: the first coloured part after "DROP!".
+		boolean afterDrop = false;
+		for (Component part : message.toFlatList()) {
+			String text = part.getString();
+			if (!afterDrop) {
+				if (text.contains("DROP!")) afterDrop = true;
+				continue;
+			}
+			if (text.isBlank() || part.getStyle().getColor() == null) continue;
+			int rgb = part.getStyle().getColor().getValue();
+			for (ChatFormatting f : new ChatFormatting[] {ChatFormatting.WHITE, ChatFormatting.GREEN, ChatFormatting.BLUE,
+					ChatFormatting.DARK_PURPLE, ChatFormatting.GOLD, ChatFormatting.LIGHT_PURPLE}) {
+				net.minecraft.network.chat.TextColor c = net.minecraft.network.chat.TextColor.fromLegacyFormat(f);
+				if (c != null && c.getValue() == rgb) {
+					return tierForColour(f);
+				}
+			}
+			return null;
+		}
+		return null;
+	}
+
+	private static String tierForColour(ChatFormatting f) {
+		if (f == null) return null;
+		return switch (f) {
+			case WHITE -> "COMMON";
+			case GREEN -> "UNCOMMON";
+			case BLUE -> "RARE";
+			case DARK_PURPLE -> "EPIC";
+			case GOLD -> "LEGENDARY";
+			case LIGHT_PURPLE -> "MYTHIC";
+			default -> null;
+		};
+	}
+
+	private static int parseAmount(String s) {
+		try {
+			return Integer.parseInt(s.replace(",", ""));
+		} catch (NumberFormatException e) {
+			return 1;
+		}
+	}
+
+	private static String cleanItem(String raw) {
+		String s = MAGIC_FIND.matcher(raw.trim()).replaceAll("");
+		s = AMOUNT.matcher(s).replaceAll("");
+		if (s.startsWith("(") && s.endsWith(")")) {
+			s = s.substring(1, s.length() - 1);
+		}
+		return s.trim();
+	}
+}

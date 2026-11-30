@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "raredroptracker",
+	"version": "${version}",
+	"name": "Rare Drop Tracker",
+	"description": "A checklist of 329 Hypixel Skyblock RNG drops that ticks itself off from drop messages, sacks and pickups. Press J to open it, pin drops to show them on your HUD.",
+	"authors": ["Krogen"],
+	"license": "MIT",
+	"icon": "assets/raredroptracker/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["com.droptracker.client.RareDropTrackerClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

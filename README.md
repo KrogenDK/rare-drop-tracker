@@ -1,0 +1,48 @@
+# Rare Drop Tracker
+
+A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops** and ticks them off by itself when you get them.
+
+- **Ticks itself off** from drop messages (`RARE DROP!`, `PET DROP!`, …), sack messages, Crystal Nucleus loot and items you pick up.
+- **Doesn't count purchases:** Bazaar buys, Auction House buys, taking items out of sacks and claiming the item stash are ignored.
+- **Icons for every drop**, greyed out until you've found it.
+- **Grouped by source:** Slayers, Dungeons, Kuudra, Fishing, Mining and Misc, each split into dropdowns per boss or floor.
+- **HUD:** pin the drops you're hunting and they show on screen. You can move and resize it.
+- **Make it yours:** 7 colour themes, plus window size, see-through level, HUD size and HUD rows.
+- **Progress is never lost:** it saves on every change, keeps daily backups, makes a backup before you untick or delete anything, and lets you undo a reset.
+- **Plays nicely with other mods:** it only reads chat (it never hides or changes messages) and uses no mixins.
+
+## Install
+
+1. Install [Fabric Loader](https://fabricmc.net/use/) for **Minecraft 26.2**.
+2. Put [Fabric API](https://modrinth.com/mod/fabric-api) and the Rare Drop Tracker `.jar` from the [Releases page](../../releases) in your `mods` folder.
+3. Start the game and press **J**.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/droptracker` | Open the checklist (same as **J**) |
+| `/droptracker add <item>` | Add your own item, by name or Skyblock ID |
+| `/droptracker addheld` | Add the item you're holding |
+| `/droptracker hud` | Move and resize the HUD |
+| `/droptracker debug` | Record chat to `config/raredroptracker-chatlog.txt` (private, party, guild and player chat are left out) |
+| `/droptracker reset` | Untick everything (can be undone in Settings) |
+
+## Building
+
+Needs Java 25.
+
+```
+./gradlew build                 # the mod jar ends up in build/libs
+./gradlew runClientGameTest     # runs the in-game tests
+```
+
+`tools/make_rng_icons.py` rebuilds the icon list from Hypixel's public item list and the NotEnoughUpdates item repository.
+
+## Credits
+
+- Drop list based on the community "RNG Tracker" spreadsheet.
+- Item data from the [Hypixel public API](https://api.hypixel.net/) and the [NotEnoughUpdates-REPO](https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO) (MIT License, see `THIRD_PARTY_NOTICES.md`).
+- Made by Krogen. MIT License.
+
+Not affiliated with Hypixel or Mojang.
