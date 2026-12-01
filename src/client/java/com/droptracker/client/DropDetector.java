@@ -215,6 +215,10 @@ public final class DropDetector {
 	private void tickInventory(Minecraft mc) {
 		LocalPlayer player = mc.player;
 		if (player == null || mc.level == null) {
+			// Out of the world: let go of the old player and world, or they stay in memory until the next join.
+			lastPlayer = null;
+			lastLevel = null;
+			lastCounts.clear();
 			needsBaseline = true;
 			return;
 		}

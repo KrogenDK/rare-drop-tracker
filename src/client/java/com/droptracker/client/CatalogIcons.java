@@ -72,6 +72,11 @@ public final class CatalogIcons {
 		cache.clear();
 	}
 
+	/** For tests: how many icons are built right now. */
+	public static int cachedCount() {
+		return cache.size();
+	}
+
 	/** The catalogue icon for an entry, or null if there is none or it can't be built yet. */
 	public static ItemStack get(DropData.Entry entry) {
 		String key = entry.key();

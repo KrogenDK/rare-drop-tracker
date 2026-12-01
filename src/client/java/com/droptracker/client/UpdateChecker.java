@@ -44,7 +44,11 @@ public final class UpdateChecker {
 
 	/** Called when you join a world or server. Checks once per game start. */
 	public static void onJoin() {
-		if (checkedThisStart || !DropData.get().checkUpdates) return;
+		if (!DropData.get().checkUpdates) return;
+		if (checkedThisStart) {
+			announce(); // does nothing if already shown or nothing was found
+			return;
+		}
 		checkedThisStart = true;
 		String current = Changelog.current();
 		HttpRequest request = HttpRequest.newBuilder(URI.create(LATEST_API))
@@ -53,8 +57,8 @@ public final class UpdateChecker {
 				.header("User-Agent", "RareDropTracker/" + current)
 				.GET()
 				.build();
-		HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build()
-				.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+		HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NORMAL).build();
+		client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
 				.thenAccept(response -> {
 					if (response.statusCode() != 200) return;
 					Release release = parse(response.body(), current);
@@ -67,7 +71,10 @@ public final class UpdateChecker {
 					// Offline, GitHub down, blocked network: just stay quiet.
 					RareDropTrackerClient.LOGGER.debug("Drop Tracker: update check failed", e);
 					return null;
-				});
+				})
+				// One request per game start: let the connection and its thread go straight away.
+				// (shutdown, not close: close would wait on itself from inside its own callback.)
+				.whenComplete((ignored, e) -> client.shutdown());
 	}
 
 	/**

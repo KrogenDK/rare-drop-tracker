@@ -83,7 +83,12 @@ public class RareDropTrackerClient implements ClientModInitializer {
 
 		// Progress is saved on every change already; these make sure nothing is lost on quit or disconnect.
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> DropData.get().save());
-		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> DropData.get().save());
+		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
+			DropData data = DropData.get();
+			data.save();
+			// Icons hold data from the server you were on; let it go with the server.
+			data.forgetIcons();
+		});
 		// After an update: one chat message, a few seconds after joining a world or server.
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
 			if (Changelog.shouldAnnounce()) announceInTicks = 100;

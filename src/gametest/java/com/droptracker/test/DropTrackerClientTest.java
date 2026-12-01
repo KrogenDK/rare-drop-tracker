@@ -454,6 +454,13 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.setScreen(() -> null);
 		}
 
+		// Leaving the world lets go of every built icon, so the old world's data can be freed.
+		context.waitTicks(20);
+		context.runOnClient(mc -> {
+			boolean anyHeld = DropData.get().entries.stream().anyMatch(e -> e.cachedIcon != null);
+			check(com.droptracker.client.CatalogIcons.cachedCount() == 0 && !anyHeld, "leaving the world frees the icon caches");
+		});
+
 		if (!failures.isEmpty()) {
 			throw new AssertionError("Drop tracker test failures:\n - " + String.join("\n - ", failures));
 		}

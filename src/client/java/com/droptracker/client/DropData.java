@@ -633,6 +633,12 @@ public final class DropData {
 		while (log.size() > MAX_LOG) log.remove(log.size() - 1);
 	}
 
+	/** Forgets every built icon (they're rebuilt when needed), e.g. after leaving a server. */
+	public void forgetIcons() {
+		for (Entry e : entries) e.cachedIcon = null;
+		CatalogIcons.refresh();
+	}
+
 	public int checkedCount() {
 		int n = 0;
 		for (Entry e : entries) if (e.checked) n++;
