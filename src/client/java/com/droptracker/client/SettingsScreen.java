@@ -99,6 +99,12 @@ public class SettingsScreen extends ScaledScreen {
 		items.add(new Action("Move & resize HUD", "Drag it anywhere on screen",
 				() -> minecraft.gui.setScreen(new HudEditScreen(this)), () -> true, false));
 
+		items.add(new Section("Updates"));
+		items.add(new Toggle("Check for updates", "Ask GitHub once per game start", d -> d.checkUpdates, d -> d.checkUpdates = !d.checkUpdates));
+		items.add(new Action("Open the mod's page", "Downloads and notes on GitHub",
+				() -> net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(UpdateChecker.REPO_PAGE)),
+				() -> true, false));
+
 		items.add(new Section("Progress"));
 		items.add(new Action("Open backups folder", "Saved automatically, one copy per day",
 				() -> net.minecraft.util.Util.getPlatform().openPath(DropData.backupDir()), () -> true, false));

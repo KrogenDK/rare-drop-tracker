@@ -401,6 +401,34 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 				check(!com.droptracker.client.Changelog.unseen(), "opening What's new clears the NEW badge");
 			});
 			context.takeScreenshot("drop-tracker-whats-new");
+
+			// 1.4: update check. GitHub's answer is made up here, so the test doesn't depend on the internet.
+			context.runOnClient(mc -> {
+				var U = com.droptracker.client.UpdateChecker.class;
+				String good = """
+						{"tag_name": "v9.9.9", "draft": false, "prerelease": false,
+						 "html_url": "https://github.com/KrogenDK/rare-drop-tracker/releases/tag/v9.9.9",
+						 "body": "## New\n- **Big thing:** it works\n- See [the page](https://example.com) for more\nplain line"}
+						""";
+				var r = com.droptracker.client.UpdateChecker.parse(good, "1.4.0");
+				check(r != null && r.version().equals("9.9.9") && r.url().endsWith("/releases/tag/v9.9.9"), "a newer GitHub release is found");
+				check(r != null && r.points().equals(List.of("Big thing: it works", "See the page for more")), "release notes become plain points (" + (r == null ? null : r.points()) + ")");
+				var evil = com.droptracker.client.UpdateChecker.parse(good.replace("https://github.com/KrogenDK/rare-drop-tracker/releases/tag/v9.9.9", "https://evil.example/x"), "1.4.0");
+				check(evil != null && evil.url().equals(com.droptracker.client.UpdateChecker.REPO_PAGE + "/releases/latest"), "links outside the mod's page are never used");
+				check(com.droptracker.client.UpdateChecker.parse(good.replace("v9.9.9", "v1.4.0"), "1.4.0") == null, "the same version isn't an update");
+				check(com.droptracker.client.UpdateChecker.parse(good.replace("v9.9.9", "v1.3.0"), "1.4.0") == null, "an older version isn't an update");
+				check(com.droptracker.client.UpdateChecker.parse(good.replace("\"prerelease\": false", "\"prerelease\": true"), "1.4.0") == null, "test (pre-release) versions are ignored");
+				check(com.droptracker.client.UpdateChecker.parse("not json", "1.4.0") == null, "a broken answer is ignored");
+				check(com.droptracker.client.UpdateChecker.compare("1.10.0", "1.9.2") > 0, "1.10.0 counts as newer than 1.9.2");
+				com.droptracker.client.UpdateChecker.setAvailableForTest(r);
+				DropData.get().checkUpdates = false;
+				check(com.droptracker.client.UpdateChecker.available() == null, "turning the check off hides the update");
+				DropData.get().checkUpdates = true;
+			});
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-update-available");
+			context.runOnClient(mc -> com.droptracker.client.UpdateChecker.setAvailableForTest(null));
 			context.setScreen(() -> new com.droptracker.client.SettingsScreen(null));
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-settings");

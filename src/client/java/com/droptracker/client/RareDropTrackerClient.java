@@ -87,6 +87,7 @@ public class RareDropTrackerClient implements ClientModInitializer {
 		// After an update: one chat message, a few seconds after joining a world or server.
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) -> {
 			if (Changelog.shouldAnnounce()) announceInTicks = 100;
+			UpdateChecker.onJoin();
 		});
 
 		Ui.applyTheme(DropData.get().theme);

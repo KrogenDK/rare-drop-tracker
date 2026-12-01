@@ -301,12 +301,13 @@ public class DropTrackerScreen extends ScaledScreen {
 			g.text(font, label(p), sideX + 7, y + 3, color, false);
 
 			if (p.equals(WHATS_NEW)) {
-				if (Changelog.unseen()) {
-					// A small accent pill so an update gets noticed.
+				boolean updateOut = UpdateChecker.available() != null;
+				if (updateOut || Changelog.unseen()) {
+					// A small pill so news gets noticed: green when a newer version is out, accent after updating.
 					String badge = "NEW";
 					int bw = font.width(badge) + 6;
 					int bx = sideX + SIDEBAR_W - 4 - bw;
-					Ui.round(g, bx, y + 2, bx + bw, y + 13, Ui.ACCENT);
+					Ui.round(g, bx, y + 2, bx + bw, y + 13, updateOut ? 0xFF3FA65A : Ui.ACCENT);
 					g.text(font, badge, bx + 3, y + 4, 0xFFFFFFFF, false);
 				}
 			} else if (!p.equals(RECENT)) {
@@ -508,8 +509,18 @@ public class DropTrackerScreen extends ScaledScreen {
 		return contentW - 26;
 	}
 
+	private int updateCardHeight(UpdateChecker.Release release) {
+		if (release == null) return 0;
+		int h = 26;
+		for (String point : release.points()) h += wrap(point, pointWidth()).size() * POINT_LINE_H + 3;
+		return h + 6;
+	}
+
+	/** Where the Download button was drawn, for clicks; null when there's none. */
+	private int[] downloadBox;
+
 	private int whatsNewHeight() {
-		int h = 2;
+		int h = 2 + updateCardHeight(UpdateChecker.available());
 		for (Changelog.Version v : Changelog.all()) {
 			h += VERSION_H + 2;
 			if (openVersions.contains(v.version())) {
@@ -531,6 +542,7 @@ public class DropTrackerScreen extends ScaledScreen {
 		String current = Changelog.current();
 		g.enableScissor(contentX, listY, contentX + contentW, listY + listH);
 		int y = listY + 2 - scrollPx;
+		y = drawUpdateCard(g, mouseX, mouseY, y);
 		for (int i = 0; i < all.size(); i++) {
 			Changelog.Version v = all.get(i);
 			boolean open = openVersions.contains(v.version());
@@ -565,6 +577,36 @@ public class DropTrackerScreen extends ScaledScreen {
 		}
 		g.disableScissor();
 		drawScrollbar(g, contentX + contentW + 3, listY, listH);
+	}
+
+	/** "Version 1.4.0 is available  [Download]" with its notes, when GitHub has a newer version. */
+	private int drawUpdateCard(GuiGraphicsExtractor g, int mouseX, int mouseY, int y) {
+		downloadBox = null;
+		UpdateChecker.Release release = UpdateChecker.available();
+		if (release == null) return y;
+		int h = updateCardHeight(release) - 6;
+		int green = 0xFF3FA65A;
+		Ui.round(g, contentX, y, contentX + contentW, y + h, Ui.SURFACE);
+		Ui.roundOutline(g, contentX, y, contentX + contentW, y + h, green);
+		g.text(font, "Version " + release.version() + " is available", contentX + 9, y + 8, Ui.TEXT, false);
+
+		String label = "Download";
+		int bw = font.width(label) + 14, bx1 = contentX + contentW - 5, bx0 = bx1 - bw;
+		boolean hover = mouseX >= bx0 && mouseX < bx1 && mouseY >= y + 4 && mouseY < y + 20 && mouseY >= listY && mouseY < listY + listH;
+		Ui.round(g, bx0, y + 4, bx1, y + 20, hover ? 0xFF4FC06C : green);
+		g.text(font, label, bx0 + 7, y + 8, 0xFFFFFFFF, false);
+		downloadBox = new int[] {bx0, Math.max(y + 4, listY), bx1, Math.min(y + 20, listY + listH)};
+
+		int py = y + 26;
+		for (String point : release.points()) {
+			Ui.round(g, contentX + 12, py + 3, contentX + 15, py + 6, green);
+			for (String line : wrap(point, pointWidth())) {
+				g.text(font, line, contentX + 20, py, Ui.TEXT_MUTED, false);
+				py += POINT_LINE_H;
+			}
+			py += 3;
+		}
+		return y + h + 6;
 	}
 
 	private static String ago(long ms) {
@@ -627,6 +669,13 @@ public class DropTrackerScreen extends ScaledScreen {
 		}
 		if (page.equals(RECENT)) return false;
 		if (page.equals(WHATS_NEW)) {
+			UpdateChecker.Release release = UpdateChecker.available();
+			if (release != null && downloadBox != null
+					&& mx >= downloadBox[0] && mx < downloadBox[2] && my >= downloadBox[1] && my < downloadBox[3]) {
+				click();
+				net.minecraft.client.gui.screens.ConfirmLinkScreen.confirmLinkNow(this, java.net.URI.create(release.url()));
+				return true;
+			}
 			for (int[] box : versionBoxes) {
 				if (my >= box[0] && my < box[1] && mx >= contentX && mx < contentX + contentW) {
 					String v = Changelog.all().get(box[2]).version();

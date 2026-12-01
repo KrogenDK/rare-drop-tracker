@@ -294,6 +294,8 @@ public final class DropData {
 	public String lastSeenVersion = "";
 	/** The mod version whose "updated" chat message was shown. */
 	public String announcedVersion = "";
+	/** Ask GitHub once per game start whether a newer version is out (1.4). */
+	public boolean checkUpdates = true;
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int MAX_LOG = 100;

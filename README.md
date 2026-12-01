@@ -10,6 +10,11 @@ A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops*
 - **Make it yours:** 7 colour themes, plus window size, see-through level, HUD size and HUD rows.
 - **Progress is never lost:** it saves on every change, keeps daily backups, makes a backup before you untick or delete anything, and lets you undo a reset.
 - **Plays nicely with other mods:** it only reads chat (it never hides or changes messages) and uses no mixins.
+- **Tells you about updates:** a "What's new" page in the game, and a message when a newer version is out.
+
+## Privacy
+
+Once per game start the mod asks GitHub (`api.github.com`) whether a newer version has been released. Like any website, GitHub sees your IP address. Nothing else is sent: no name, no progress, no chat. You can turn the check off in **Settings → Updates**. Everything else works offline.
 
 ## Install
 
