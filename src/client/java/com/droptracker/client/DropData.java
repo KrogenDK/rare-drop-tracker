@@ -92,10 +92,13 @@ public final class DropData {
 		 */
 		public int matchLength(String paddedNormalized) {
 			int best = 0;
+			String shortPet = shortPetName();
 			for (String term : terms()) {
 				if (term.length() <= best) continue;
 				boolean found = term.contains("*")
 						? wildcard(term).matcher(paddedNormalized).find()
+						// A pet's short name ("Spirit") must end the text ("[Lvl 1] Spirit"), or "Spirit Leap" would count.
+						: term.equals(shortPet) ? paddedNormalized.endsWith(" " + term + " ")
 						: paddedNormalized.contains(" " + term + " ");
 				if (found) best = term.length();
 			}
@@ -124,6 +127,12 @@ public final class DropData {
 		 * The names this entry goes by: its own, without a trailing "Pet" (chat says "PET DROP! Scatha"),
 		 * and Hypixel's spelling if the catalogue's differs ("Aspect of the Dragons").
 		 */
+		/** "spirit" for "Spirit Pet", else null. */
+		private String shortPetName() {
+			String k = key();
+			return k.endsWith(" pet") && k.length() > 4 ? k.substring(0, k.length() - 4) : null;
+		}
+
 		private List<String> terms() {
 			if (cachedTerms != null) return cachedTerms;
 			Set<String> t = new LinkedHashSet<>();

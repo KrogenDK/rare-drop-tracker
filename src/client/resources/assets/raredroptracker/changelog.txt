@@ -1,6 +1,11 @@
 # What's new, shown in the "What's new" page. Newest first.
 # A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
 
+## 1.5.0 | 2026-12-01
+- Dungeon reward chests are read: every item in a "CHEST REWARDS" list counts, also when you claim at Croesus.
+- Another player's "RNG DROP! ... found ..." no longer ticks your checklist.
+- A Spirit Leap no longer counts as the Spirit Pet.
+
 ## 1.4.0 | 2026-12-01
 - The mod tells you when a newer version is out: one chat message with a Download link, and a green NEW badge.
 - New versions show up at the top of this page, with their notes and a Download button.

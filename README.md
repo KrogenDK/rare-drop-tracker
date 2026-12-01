@@ -2,7 +2,8 @@
 
 A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops** and ticks them off by itself when you get them.
 
-- **Ticks itself off** from drop messages (`RARE DROP!`, `PET DROP!`, …), sack messages, Crystal Nucleus loot and items you pick up.
+- **Ticks itself off** from drop messages (`RARE DROP!`, `PET DROP!`, …), sack messages, Crystal Nucleus loot, dungeon reward chests (also when claimed at Croesus) and items you pick up.
+- **Only your drops:** a party member's `RNG DROP!` doesn't tick your list.
 - **Doesn't count purchases:** Bazaar buys, Auction House buys, taking items out of sacks and claiming the item stash are ignored.
 - **Icons for every drop**, greyed out until you've found it.
 - **Grouped by source:** Slayers, Dungeons, Kuudra, Fishing, Mining and Misc, each split into dropdowns per boss or floor.

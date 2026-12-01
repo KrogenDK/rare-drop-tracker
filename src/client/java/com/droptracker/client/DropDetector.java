@@ -36,6 +36,8 @@ public final class DropDetector {
 	 */
 	private static final Pattern DROP = Pattern.compile("^([A-Z][A-Z ]*?) (DROP|REWARD)! *(.+)$");
 	private static final Pattern MAGIC_FIND = Pattern.compile("\\s*\\(\\+[^)]*\\)\\s*$");
+	/** "RNG DROP! [VIP+] someone just found a Necron's Handle!": a drop announced for a player, maybe not you. */
+	private static final Pattern PLAYER_FOUND = Pattern.compile("^(?:\\[[^\\]]*\\]\\s*)*([A-Za-z0-9_]{2,16}) (?:just )?found (?:an? )?(.+?)!?$");
 	private static final Pattern AMOUNT = Pattern.compile("\\s*x\\d[\\d,]*\\s*$");
 	/** One line of the [Sacks] hover text: "  +1 Judgement Core (Combat Sack)". */
 	private static final Pattern SACK_LINE = Pattern.compile("^\\s*\\+([\\d,]+) (.+?) \\((.+?)\\)\\s*$");
@@ -69,6 +71,14 @@ public final class DropDetector {
 	private static final Pattern NUCLEUS_HEADER = Pattern.compile("(?i)CRYSTAL NUCLEUS LOOT BUNDLE");
 	private static final long NUCLEUS_LINES_MS = 3_000;
 	private long nucleusLinesUntil;
+
+	/**
+	 * Dungeon reward chests list what you got after "  OBSIDIAN CHEST REWARDS", one item per line, ending with
+	 * an empty line. Only "RARE REWARD!" lines say they're rare, so the rest are read here.
+	 */
+	private static final Pattern CHEST_HEADER = Pattern.compile("^(?:[A-Z]+ )+CHEST REWARDS$");
+	private static final long CHEST_LINES_MS = 3_000;
+	private long chestLinesUntil;
 
 	/** Called for every game message, including ones another mod chose to hide. */
 	public void onGameMessage(Component message, boolean overlay) {
@@ -107,17 +117,36 @@ public final class DropDetector {
 			nucleusLinesUntil = System.currentTimeMillis() + NUCLEUS_LINES_MS;
 			return;
 		}
+		if (CHEST_HEADER.matcher(plain).matches()) {
+			chestLinesUntil = System.currentTimeMillis() + CHEST_LINES_MS;
+			return;
+		}
+		if (plain.isEmpty()) {
+			chestLinesUntil = 0; // the chest's list ends with an empty line
+			return;
+		}
 
 		Matcher m = DROP.matcher(plain);
 		if (!m.matches()) {
-			if (System.currentTimeMillis() < nucleusLinesUntil && !plain.isEmpty()) {
-				handleNucleusLine(plain);
+			long now = System.currentTimeMillis();
+			if (now < chestLinesUntil) {
+				handleListLine(plain, "CHEST");
+			} else if (now < nucleusLinesUntil) {
+				handleListLine(plain, "NUCLEUS");
 			}
 			return;
 		}
 
 		String rarity = m.group(1).trim();
-		String item = cleanItem(m.group(3));
+		String found = m.group(3).trim();
+		Matcher who = PLAYER_FOUND.matcher(found);
+		if (who.matches()) {
+			// Someone else's drop is shown to the whole party; only count it when it's yours.
+			String name = who.group(1);
+			if (!name.equals("You") && !name.equalsIgnoreCase(Minecraft.getInstance().getUser().getName())) return;
+			found = who.group(2);
+		}
+		String item = cleanItem(found);
 		DropData data = DropData.get();
 		// Some drops show their rarity only as the item's colour: "PET DROP! Enderman" (purple = epic),
 		// "RARE DROP! Combat Exp Boost" (blue = rare). Try the name with that rarity in front as well;
@@ -134,8 +163,8 @@ public final class DropDetector {
 		data.save();
 	}
 
-	/** One item line of a Crystal Nucleus loot bundle, e.g. "Flawless Ruby Gemstone x2". */
-	private void handleNucleusLine(String plain) {
+	/** One item line of a Crystal Nucleus loot bundle or a dungeon chest, e.g. "Flawless Ruby Gemstone x2". */
+	private void handleListLine(String plain, String source) {
 		String item = cleanItem(plain.replaceFirst("^[^A-Za-z0-9(]+", ""));
 		int amount = 1;
 		Matcher x = Pattern.compile("\\sx([\\d,]+)\\s*$").matcher(plain);
@@ -143,10 +172,10 @@ public final class DropDetector {
 		DropData data = DropData.get();
 		List<DropData.Entry> hits = bestMatches(data, " " + DropData.normalize(item) + " ");
 		if (hits.isEmpty()) return;
-		data.addLog("NUCLEUS", item + (amount > 1 ? " x" + amount : ""));
+		data.addLog(source, item + (amount > 1 ? " x" + amount : ""));
 		for (DropData.Entry entry : hits) {
 			entry.lastMessageHit = System.currentTimeMillis();
-			markObtained(entry, "NUCLEUS", amount);
+			markObtained(entry, source, amount);
 		}
 		data.save();
 	}

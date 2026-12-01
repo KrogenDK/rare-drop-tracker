@@ -180,6 +180,44 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			check(entry(context, "Flawless Gemstone").count == 2, "lines long after the bundle don't count");
 
+			// 1.5.0: dungeon reward chest lists, with the exact layout recorded on Hypixel.
+			server.runCommand("tellraw @a \"  GOLD CHEST REWARDS\"");
+			server.runCommand("tellraw @a \"    Enchanted Book (Legion I)\"");
+			server.runCommand("tellraw @a \"    Wither Essence x5\"");
+			server.runCommand("tellraw @a \"\"");
+			server.runCommand("tellraw @a \"    Necron's Handle\"");
+			context.waitTicks(10);
+			DropData.Entry legion = entry(context, "Legion 1");
+			check(legion.checked && legion.rarity.equals("CHEST"), "chest list: Legion I book ticks Legion 1");
+			check(!entry(context, "Necron's Handle").checked, "a line after the chest list's empty line doesn't count");
+			server.runCommand("tellraw @a \"  OBSIDIAN CHEST REWARDS\"");
+			server.runCommand("tellraw @a \"    RARE REWARD! Fuming Potato Book\"");
+			server.runCommand("tellraw @a \"    Undead Essence x26\"");
+			server.runCommand("tellraw @a \"\"");
+			context.waitTicks(10);
+			check(entry(context, "Fuming Potato Book").count == 1, "RARE REWARD! inside a chest list counts once (count=" + entry(context, "Fuming Potato Book").count + ")");
+			server.runCommand("tellraw @a \"  BEDROCK CHEST REWARDS\"");
+			server.runCommand("tellraw @a \"    Spirit Leap x2\"");
+			server.runCommand("tellraw @a \"\"");
+			context.waitTicks(10);
+			check(!entry(context, "Spirit Pet").checked, "Spirit Leap in a chest doesn't tick Spirit Pet");
+
+			// 1.5.0: exact lines recorded on Hypixel: an Adaptive Belt in an Obsidian Chest, and a party member's RNG drop.
+			server.runCommand("tellraw @a \"\"");
+			server.runCommand("tellraw @a \"  OBSIDIAN CHEST REWARDS\"");
+			server.runCommand("tellraw @a \"    Adaptive Belt\"");
+			server.runCommand("tellraw @a \"    Enchanted Book (Rejuvenate I)\"");
+			server.runCommand("tellraw @a \"    Undead Essence x20\"");
+			server.runCommand("tellraw @a \"\"");
+			server.runCommand("tellraw @a \"RNG DROP! [VIP+] SomeOtherPlayer just found a Necron's Handle!\"");
+			context.waitTicks(10);
+			check(entry(context, "Adaptive Belt").checked, "Obsidian Chest: Adaptive Belt ticks Adaptive Belt");
+			check(!entry(context, "Necron's Handle").checked, "another player's RNG DROP doesn't tick Necron's Handle");
+			String me = context.computeOnClient(mc -> mc.getUser().getName());
+			server.runCommand("tellraw @a \"RNG DROP! [MVP+] " + me + " just found a Giant's Sword!\"");
+			context.waitTicks(10);
+			check(entry(context, "Giant's Sword").checked, "your own RNG DROP still ticks Giant's Sword");
+
 			// 1.2.1: a drop counted from chat isn't counted again when it lands in a sack.
 			server.runCommand("tellraw @a \"RARE DROP! Crown of Greed\"");
 			server.runCommand("tellraw @a {\"text\":\"[Sacks] +1 item. (Last 5s.)\",\"hover_event\":{\"action\":\"show_text\",\"value\":\"Added items:\\n  +1 Crown of Greed (Diana Sack)\"}}");
@@ -222,6 +260,14 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			// 11. Items that stay in the inventory aren't counted again on later scans.
 			context.waitTicks(30);
 			check(entry(context, "Judgement Core").count == 1, "items already held aren't counted again");
+
+			// 12c. 1.5.0: a Spirit Leap (handed out in dungeons) isn't the Spirit Pet.
+			server.runCommand("give @p minecraft:ender_pearl[custom_data={id:\"SPIRIT_LEAP\"},custom_name=\"Spirit Leap\"] 4");
+			context.waitTicks(40);
+			check(!entry(context, "Spirit Pet").checked, "Spirit Leap in the inventory doesn't tick Spirit Pet");
+			server.runCommand("give @p minecraft:player_head[custom_data={id:\"PET\",petInfo:'{\"type\":\"SPIRIT\",\"tier\":\"LEGENDARY\"}'},custom_name=\"[Lvl 1] Spirit\"]");
+			context.waitTicks(40);
+			check(entry(context, "Spirit Pet").checked, "a real Spirit pet still ticks Spirit Pet");
 
 			// 13. Taking an item out of your sacks (/gfs) isn't a drop.
 			server.runCommand("tellraw @a \"Moved 1 Overflux Capacitor from your Sacks to your inventory.\"");
