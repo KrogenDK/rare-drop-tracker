@@ -512,12 +512,27 @@ public class DropTrackerScreen extends ScaledScreen {
 	private int updateCardHeight(UpdateChecker.Release release) {
 		if (release == null) return 0;
 		int h = 26;
+		String status = updateStatus(release);
+		if (status != null) h += wrap(status, pointWidth()).size() * POINT_LINE_H + 5;
 		for (String point : release.points()) h += wrap(point, pointWidth()).size() * POINT_LINE_H + 3;
 		return h + 6;
 	}
 
 	/** Where the Download button was drawn, for clicks; null when there's none. */
 	private int[] downloadBox;
+	/** Where the Update now button was drawn, for clicks; null when there's none. */
+	private int[] updateBox;
+
+	/** A line about "Update now" under the card's title, or null. */
+	private static String updateStatus(UpdateChecker.Release release) {
+		if (AutoUpdater.isReady(release)) return "Downloaded. It installs when you close the game.";
+		if (!AutoUpdater.canUpdate(release)) return null;
+		return switch (AutoUpdater.state()) {
+			case DOWNLOADING -> "Downloading...";
+			case FAILED -> "Couldn't update: " + AutoUpdater.failure() + ".";
+			default -> null;
+		};
+	}
 
 	private int whatsNewHeight() {
 		int h = 2 + updateCardHeight(UpdateChecker.available());
@@ -582,6 +597,7 @@ public class DropTrackerScreen extends ScaledScreen {
 	/** "Version 1.4.0 is available  [Download]" with its notes, when GitHub has a newer version. */
 	private int drawUpdateCard(GuiGraphicsExtractor g, int mouseX, int mouseY, int y) {
 		downloadBox = null;
+		updateBox = null;
 		UpdateChecker.Release release = UpdateChecker.available();
 		if (release == null) return y;
 		int h = updateCardHeight(release) - 6;
@@ -590,14 +606,27 @@ public class DropTrackerScreen extends ScaledScreen {
 		Ui.roundOutline(g, contentX, y, contentX + contentW, y + h, green);
 		g.text(font, "Version " + release.version() + " is available", contentX + 9, y + 8, Ui.TEXT, false);
 
-		String label = "Download";
-		int bw = font.width(label) + 14, bx1 = contentX + contentW - 5, bx0 = bx1 - bw;
-		boolean hover = mouseX >= bx0 && mouseX < bx1 && mouseY >= y + 4 && mouseY < y + 20 && mouseY >= listY && mouseY < listY + listH;
-		Ui.round(g, bx0, y + 4, bx1, y + 20, hover ? 0xFF4FC06C : green);
-		g.text(font, label, bx0 + 7, y + 8, 0xFFFFFFFF, false);
-		downloadBox = new int[] {bx0, Math.max(y + 4, listY), bx1, Math.min(y + 20, listY + listH)};
+		// "Update now" (when it can work) is the main button; Download opens the release page instead.
+		boolean canUpdate = AutoUpdater.canUpdate(release) && !AutoUpdater.isReady(release)
+				&& AutoUpdater.state() != AutoUpdater.State.DOWNLOADING;
+		int bx1 = contentX + contentW - 5;
+		if (canUpdate) {
+			int[] box = cardButton(g, mouseX, mouseY, "Update now", bx1, y, true);
+			updateBox = box;
+			bx1 = box[0] - 4;
+		}
+		downloadBox = cardButton(g, mouseX, mouseY, "Download", bx1, y, !canUpdate);
 
 		int py = y + 26;
+		String status = updateStatus(release);
+		if (status != null) {
+			int colour = AutoUpdater.state() == AutoUpdater.State.FAILED && !AutoUpdater.isReady(release) ? 0xFFE0605A : green;
+			for (String line : wrap(status, pointWidth())) {
+				g.text(font, line, contentX + 9, py, colour, false);
+				py += POINT_LINE_H;
+			}
+			py += 5;
+		}
 		for (String point : release.points()) {
 			Ui.round(g, contentX + 12, py + 3, contentX + 15, py + 6, green);
 			for (String line : wrap(point, pointWidth())) {
@@ -607,6 +636,16 @@ public class DropTrackerScreen extends ScaledScreen {
 			py += 3;
 		}
 		return y + h + 6;
+	}
+
+	/** A button on the update card, right-aligned at {@code x1}; green if {@code main}. Returns its click box. */
+	private int[] cardButton(GuiGraphicsExtractor g, int mouseX, int mouseY, String label, int x1, int y, boolean main) {
+		int x0 = x1 - font.width(label) - 14;
+		boolean hover = mouseX >= x0 && mouseX < x1 && mouseY >= y + 4 && mouseY < y + 20 && mouseY >= listY && mouseY < listY + listH;
+		int fill = main ? (hover ? 0xFF4FC06C : 0xFF3FA65A) : (hover ? Ui.SURFACE_HOVER : Ui.ACCENT_SOFT);
+		Ui.round(g, x0, y + 4, x1, y + 20, fill);
+		g.text(font, label, x0 + 7, y + 8, main ? 0xFFFFFFFF : Ui.TEXT, false);
+		return new int[] {x0, Math.max(y + 4, listY), x1, Math.min(y + 20, listY + listH)};
 	}
 
 	private static String ago(long ms) {
@@ -670,6 +709,12 @@ public class DropTrackerScreen extends ScaledScreen {
 		if (page.equals(RECENT)) return false;
 		if (page.equals(WHATS_NEW)) {
 			UpdateChecker.Release release = UpdateChecker.available();
+			if (release != null && updateBox != null
+					&& mx >= updateBox[0] && mx < updateBox[2] && my >= updateBox[1] && my < updateBox[3]) {
+				click();
+				AutoUpdater.start(release);
+				return true;
+			}
 			if (release != null && downloadBox != null
 					&& mx >= downloadBox[0] && mx < downloadBox[2] && my >= downloadBox[1] && my < downloadBox[3]) {
 				click();

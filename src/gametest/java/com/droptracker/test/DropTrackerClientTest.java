@@ -475,6 +475,96 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-update-available");
 			context.runOnClient(mc -> com.droptracker.client.UpdateChecker.setAvailableForTest(null));
+
+			// 1.6: "Update now". GitHub's answer, the jar and the mods folder are all made up here.
+			context.runOnClient(mc -> {
+				String hash = "ab".repeat(32);
+				String assets = """
+						{"tag_name": "v9.9.9", "draft": false, "prerelease": false,
+						 "html_url": "https://github.com/KrogenDK/rare-drop-tracker/releases/tag/v9.9.9", "body": "- x",
+						 "assets": [{"name": "RareDropTracker-v9.9.9-MC26.2.jar", "size": 1234, "digest": "sha256:HASH",
+						   "browser_download_url": "https://github.com/KrogenDK/rare-drop-tracker/releases/download/v9.9.9/RareDropTracker-v9.9.9-MC26.2.jar"}]}
+						""".replace("HASH", hash);
+				var withJar = com.droptracker.client.UpdateChecker.parse(assets, "1.6.0", "26.2");
+				check(withJar != null && withJar.jarUrl() != null && withJar.sha256().equals(hash) && withJar.jarSize() == 1234, "the release's jar and fingerprint are read");
+				check(com.droptracker.client.UpdateChecker.parse(assets, "1.6.0", "26.3").jarUrl() == null, "a jar for another Minecraft version is never used");
+				check(com.droptracker.client.UpdateChecker.parse(assets.replace("https://github.com/KrogenDK/rare-drop-tracker/releases/download/", "https://evil.example/"), "1.6.0", "26.2").jarUrl() == null, "a jar outside the mod's releases is never used");
+				check(com.droptracker.client.UpdateChecker.parse(assets.replace("sha256:" + hash, "md5:abc"), "1.6.0", "26.2").jarUrl() == null, "a jar without a SHA-256 fingerprint is never used");
+				check(com.droptracker.client.UpdateChecker.parse(assets.replace("\"size\": 1234", "\"size\": 999999999"), "1.6.0", "26.2").jarUrl() == null, "a huge jar is never used");
+				var noJar = com.droptracker.client.UpdateChecker.parse(assets.replace("\"assets\"", "\"other\""), "1.6.0", "26.2");
+				check(noJar != null && noJar.jarUrl() == null, "a release without a jar still shows, with Download only");
+
+				// The downloaded file is checked before it's kept.
+				byte[] jar = fakeJar("{\"id\": \"raredroptracker\", \"version\": \"9.9.9\"}");
+				var real = new com.droptracker.client.UpdateChecker.Release("9.9.9", "u", List.of(), "j", com.droptracker.client.AutoUpdater.sha256(jar), jar.length);
+				check(rejects(jar, real) == null, "the right jar passes the checks");
+				byte[] tampered = jar.clone();
+				tampered[tampered.length / 2] ^= 1;
+				check(String.valueOf(rejects(tampered, real)).contains("fingerprint"), "a changed jar is refused (" + rejects(tampered, real) + ")");
+				byte[] other = fakeJar("{\"id\": \"someothermod\", \"version\": \"9.9.9\"}");
+				check(String.valueOf(rejects(other, withHash(real, other))).contains("isn't Rare Drop Tracker"), "another mod's jar is refused");
+				byte[] old = fakeJar("{\"id\": \"raredroptracker\", \"version\": \"1.0.0\"}");
+				check(String.valueOf(rejects(old, withHash(real, old))).contains("isn't version"), "a jar of the wrong version is refused");
+
+				// Waiting in the mods folder, then swapped in when the game closes.
+				try {
+					java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("rdt-mods");
+					java.nio.file.Path installed = java.nio.file.Files.write(dir.resolve("RareDropTracker-v1.6.0-MC26.2.jar"), new byte[] {1});
+					java.nio.file.Path pending = com.droptracker.client.AutoUpdater.stage(dir, "9.9.9", "26.2", jar);
+					check(pending.getFileName().toString().equals("RareDropTracker-v9.9.9-MC26.2.jar.pending")
+							&& !java.nio.file.Files.exists(dir.resolve("RareDropTracker-v9.9.9-MC26.2.jar.part")), "the download waits as .jar.pending, which the game doesn't load");
+					check(pending.equals(com.droptracker.client.AutoUpdater.newestPending(dir)), "the waiting update is found");
+					java.nio.file.Path target = com.droptracker.client.AutoUpdater.targetFor(pending);
+
+					// The old jar still in use (Windows locks it): nothing may change, or the game would start with two copies.
+					boolean locked;
+					try (var hold = new java.io.RandomAccessFile(installed.toFile(), "r")) {
+						boolean swapped = com.droptracker.client.AutoUpdater.apply(installed, pending, target);
+						locked = java.nio.file.Files.exists(installed);
+						if (locked) {
+							check(!swapped && !java.nio.file.Files.exists(target) && java.nio.file.Files.exists(pending), "if the old jar is in use, everything is put back for next time");
+						}
+					}
+					if (locked) {
+						check(com.droptracker.client.AutoUpdater.apply(installed, pending, target), "the swap works once the old jar is free");
+					}
+					check(java.nio.file.Files.exists(target) && !java.nio.file.Files.exists(installed) && !java.nio.file.Files.exists(pending)
+							&& java.util.Arrays.equals(java.nio.file.Files.readAllBytes(target), jar), "after closing: only the new jar is left");
+
+					// The helper that swaps after the game has exited (Windows locks the jar until then).
+					java.nio.file.Path oldJar = java.nio.file.Files.write(dir.resolve("RareDropTracker-v1.5.0-MC26.2.jar"), new byte[] {2});
+					java.nio.file.Path waiting = com.droptracker.client.AutoUpdater.stage(dir, "9.9.10", "26.2", jar);
+					java.nio.file.Path newJar = com.droptracker.client.AutoUpdater.targetFor(waiting);
+					try (var hold = new java.io.RandomAccessFile(oldJar.toFile(), "r")) {
+						boolean swapped = com.droptracker.client.UpdateSwapper.swap(oldJar, waiting, newJar, java.time.Duration.ofSeconds(1));
+						if (java.nio.file.Files.exists(oldJar)) {
+							check(!swapped && java.nio.file.Files.exists(waiting) && !java.nio.file.Files.exists(newJar), "helper: a still-locked jar leaves everything as it was");
+						}
+					}
+					check(com.droptracker.client.UpdateSwapper.swap(oldJar, waiting, newJar, java.time.Duration.ofSeconds(5))
+							&& java.nio.file.Files.exists(newJar) && !java.nio.file.Files.exists(oldJar) && !java.nio.file.Files.exists(waiting), "helper: swaps once the game has let go");
+					try (var files = java.nio.file.Files.list(dir)) {
+						files.forEach(f -> f.toFile().delete());
+					}
+					java.nio.file.Files.delete(dir);
+				} catch (java.io.IOException e) {
+					check(false, "update files: " + e);
+				}
+
+				com.droptracker.client.UpdateChecker.setAvailableForTest(withJar);
+				com.droptracker.client.AutoUpdater.setForTest(true, com.droptracker.client.AutoUpdater.State.IDLE, "");
+			});
+			context.setScreen(DropTrackerScreen::new);
+			context.waitTicks(10);
+			context.takeScreenshot("drop-tracker-update-now");
+			context.runOnClient(mc -> com.droptracker.client.AutoUpdater.setForTest(true, com.droptracker.client.AutoUpdater.State.FAILED, "the download didn't match its fingerprint"));
+			context.waitTicks(5);
+			context.takeScreenshot("drop-tracker-update-failed");
+			context.runOnClient(mc -> {
+				com.droptracker.client.AutoUpdater.setForTest(false, com.droptracker.client.AutoUpdater.State.IDLE, "");
+				com.droptracker.client.UpdateChecker.setAvailableForTest(null);
+			});
+			context.setScreen(() -> null);
 			context.setScreen(() -> new com.droptracker.client.SettingsScreen(null));
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-settings");
@@ -522,6 +612,39 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			d.lastTab = tab;
 			com.droptracker.client.RareDropTrackerClient.applyTheme(theme);
 		});
+	}
+
+	/** A tiny jar holding only a fabric.mod.json and some filler. */
+	private static byte[] fakeJar(String modJson) {
+		try {
+			var out = new java.io.ByteArrayOutputStream();
+			try (var zip = new java.util.zip.ZipOutputStream(out)) {
+				zip.putNextEntry(new java.util.zip.ZipEntry("fabric.mod.json"));
+				zip.write(modJson.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+				zip.closeEntry();
+				zip.putNextEntry(new java.util.zip.ZipEntry("com/droptracker/Filler.class"));
+				zip.write(new byte[512]);
+				zip.closeEntry();
+			}
+			return out.toByteArray();
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
+	/** The same release, but with the fingerprint and size of {@code jar}, so only the other checks can fail. */
+	private static com.droptracker.client.UpdateChecker.Release withHash(com.droptracker.client.UpdateChecker.Release r, byte[] jar) {
+		return new com.droptracker.client.UpdateChecker.Release(r.version(), r.url(), r.points(), r.jarUrl(), com.droptracker.client.AutoUpdater.sha256(jar), jar.length);
+	}
+
+	/** Why the jar is refused, or null if it passes. */
+	private static String rejects(byte[] jar, com.droptracker.client.UpdateChecker.Release r) {
+		try {
+			com.droptracker.client.AutoUpdater.verify(jar, r);
+			return null;
+		} catch (com.droptracker.client.AutoUpdater.UpdateException e) {
+			return e.getMessage();
+		}
 	}
 
 	private void check(boolean ok, String what) {

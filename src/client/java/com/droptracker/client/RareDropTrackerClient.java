@@ -82,7 +82,12 @@ public class RareDropTrackerClient implements ClientModInitializer {
 		});
 
 		// Progress is saved on every change already; these make sure nothing is lost on quit or disconnect.
-		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> DropData.get().save());
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
+			DropData.get().save();
+			// A downloaded update ("Update now") is put in place as the game closes.
+			AutoUpdater.onGameClosing();
+		});
+		AutoUpdater.restoreWaiting(AutoUpdater.cleanUpAtStart());
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> {
 			DropData data = DropData.get();
 			data.save();
@@ -127,6 +132,21 @@ public class RareDropTrackerClient implements ClientModInitializer {
 									ctx.getSource().sendFeedback(Component.literal(on
 											? "Recording chat to config/raredroptracker-chatlog.txt. Run /droptracker debug again to stop."
 											: "Stopped recording. The log is in config/raredroptracker-chatlog.txt"));
+									return 1;
+								}))
+						.then(ClientCommands.literal("update")
+								.executes(ctx -> {
+									UpdateChecker.Release release = UpdateChecker.available();
+									if (release == null) {
+										ctx.getSource().sendFeedback(Component.literal("You have the newest version"));
+									} else if (AutoUpdater.isReady(release)) {
+										ctx.getSource().sendFeedback(Component.literal("Version " + release.version() + " is downloaded. It installs when you close the game."));
+									} else if (!AutoUpdater.canUpdate(release)) {
+										ctx.getSource().sendFeedback(Component.literal("This version can't update itself; use [Download] on the What's new page"));
+									} else {
+										ctx.getSource().sendFeedback(Component.literal("Downloading version " + release.version() + "..."));
+										AutoUpdater.start(release);
+									}
 									return 1;
 								}))
 						.then(ClientCommands.literal("whatsnew")

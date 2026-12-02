@@ -1,6 +1,11 @@
 # What's new, shown in the "What's new" page. Newest first.
 # A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
 
+## 1.6.0 | 2026-12-02
+- New "Update now" button: when a new version is out, one click downloads it, and it installs when you close the game.
+- The download is checked against GitHub's fingerprint for the file before it's used.
+- Also in chat: click [Update now] in the new-version message, or type /droptracker update.
+
 ## 1.5.0 | 2026-12-01
 - Dungeon reward chests are read: every item in a "CHEST REWARDS" list counts, also when you claim at Croesus.
 - Another player's "RNG DROP! ... found ..." no longer ticks your checklist.

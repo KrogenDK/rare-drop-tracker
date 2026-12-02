@@ -4,6 +4,7 @@ A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops*
 
 - **Ticks itself off** from drop messages (`RARE DROP!`, `PET DROP!`, …), sack messages, Crystal Nucleus loot, dungeon reward chests (also when claimed at Croesus) and items you pick up.
 - **Only your drops:** a party member's `RNG DROP!` doesn't tick your list.
+- **Updates in one click:** when a new version is out, press **Update now** (on the What's new page, or in the chat message) and it installs when you close the game.
 - **Doesn't count purchases:** Bazaar buys, Auction House buys, taking items out of sacks and claiming the item stash are ignored.
 - **Icons for every drop**, greyed out until you've found it.
 - **Grouped by source:** Slayers, Dungeons, Kuudra, Fishing, Mining and Misc, each split into dropdowns per boss or floor.
@@ -16,6 +17,8 @@ A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops*
 ## Privacy
 
 Once per game start the mod asks GitHub (`api.github.com`) whether a newer version has been released. Like any website, GitHub sees your IP address. Nothing else is sent: no name, no progress, no chat. You can turn the check off in **Settings → Updates**. Everything else works offline.
+
+**Update now** downloads the new version's jar from this project's GitHub releases, only when you click it. The file must match the SHA-256 fingerprint GitHub lists for it, or it's thrown away. It waits in your `mods` folder as `….jar.pending` (the game doesn't load that), and when you close the game a small helper replaces the old jar with it.
 
 ## Install
 
