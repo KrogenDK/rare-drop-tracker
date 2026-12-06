@@ -641,11 +641,18 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 				com.droptracker.client.ChatRecorder.toggle();
 				DropData.Entry wand = find("Hollow Wand");
 				check(wand.checked && wand.rarity.equals("OWNED") && find("Terror Boots").checked, "ender chest: drops you own are ticked as owned");
-				var own = DropDetector.OWN_MENU;
-				check(own.matcher("Jumbo Backpack (Slot #3)").matches() && own.matcher("Wardrobe (1/2)").matches() && own.matcher("Pets (1/2)").matches()
-						&& own.matcher("Accessory Bag (2/3)").matches() && own.matcher("Backpack").matches(), "your backpacks, wardrobe, pets and accessory bag count as yours");
-				check(!own.matcher("Combat Sack").matches() && !own.matcher("Bazaar").matches() && !own.matcher("Auction House").matches()
-						&& !own.matcher("Backpack Shop").matches() && !own.matcher("Petsitter").matches(), "sacks, shops and the Bazaar never count as yours");
+				java.util.function.Predicate<String> own = DropDetector::isOwnMenu;
+				check(own.test("Jumbo Backpack (Slot #3)") && own.test("Wardrobe (1/2)") && own.test("Pets") && own.test("Ender Chest (1/5)")
+						&& own.test("(1/6) Accessory Bag") && own.test("Backpack") && own.test("(2/3) Armor Sets") && own.test("Greater Backpack (Slot #1)"),"your backpacks, wardrobe, pets and accessory bag count as yours (Hypixel's titles)");
+				check(!own.test("Combat Sack") && !own.test("Bazaar") && !own.test("Auction House") && !own.test("Storage") && !own.test("Your Bags")
+						&& !own.test("SkyBlock Menu") && !own.test("Backpack Shop") && !own.test("Petsitter") && !own.test("(1/3) Loadouts")
+						&& !own.test("Sack of Sacks") && !own.test("Potion Bag"), "sacks, shops, Storage, Loadouts and the Bazaar never count as yours");
+				// Player chat stays out of /droptracker debug logs, in every form Hypixel sends it.
+				var priv = com.droptracker.client.ChatRecorder.PRIVATE;
+				check(priv.matcher("[51]  Steve_Miner42: dd").find() && priv.matcher("[MVP+] Alex_Builder7: hi").find() && priv.matcher("[302] ♲ [VIP] Bob_2: gg").find()
+						&& priv.matcher("Party > [MVP+] Krogen: go").find() && priv.matcher("Profile ID: 00000000-0000").find(), "player chat and your profile ID stay out of the debug log");
+				check(!priv.matcher("RARE DROP! Wither Blood").find() && !priv.matcher("You are playing on profile: Mango (Co-op)").find()
+						&& !priv.matcher("Switching to profile Blueberry...").find() && !priv.matcher("COMMON! +2,000 Coins gift with [MVP+] Alex_Builder7!").find(), "drop and profile messages still get into the debug log");
 				try {
 					String log = java.nio.file.Files.readString(com.droptracker.client.ChatRecorder.file());
 					check(log.contains("[menu] Ender Chest (1/9)") && log.contains("Hollow Wand  [HOLLOW_WAND]"), "debug log records menus and their items");
@@ -662,13 +669,24 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			server.runCommand("tellraw @a \"You are playing on profile: Apple\"");
 			context.waitTicks(5);
 			context.runOnClient(mc -> check(DropData.get().profile.equals("Apple") && DropData.get().checkedCount() == before[0], "the first profile seen keeps your progress"));
-			server.runCommand("tellraw @a \"You are playing on profile: Banana (Co-op)\"");
+			server.runCommand("tellraw @a \"Switching to profile Banana...\"");
 			context.waitTicks(5);
 			context.runOnClient(mc -> check(DropData.get().profile.equals("Banana") && DropData.get().checkedCount() == 0, "another profile starts with its own empty checklist"));
 			server.runCommand("tellraw @a \"RARE DROP! Wither Blood\"");
 			context.waitTicks(5);
-			server.runCommand("tellraw @a \"You are playing on profile: Apple\"");
-			context.waitTicks(5);
+			// Back to Apple, read from the SkyBlock Menu's "Playing on: Apple" (no chat line this time).
+			context.setScreen(() -> {
+				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
+				var sbMenu = net.minecraft.world.inventory.ChestMenu.sixRows(1, inv);
+				var item = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.NAME_TAG);
+				item.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal("Profile Management"));
+				item.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(List.of(
+						Component.literal("Profiles: 3/4"), Component.literal("Playing on: Apple"))));
+				sbMenu.getSlot(48).set(item);
+				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(sbMenu, inv, Component.literal("SkyBlock Menu"));
+			});
+			context.waitTicks(30);
+			context.setScreen(() -> null);
 			context.runOnClient(mc -> {
 				DropData d = DropData.get();
 				check(d.profile.equals("Apple") && d.checkedCount() == before[0] && !find("Wither Blood").checked, "switching back brings your progress back");

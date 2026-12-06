@@ -1,6 +1,13 @@
 # What's new, shown in the "What's new" page. Newest first.
 # A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
 
+## 1.7.1 | 2026-12-06
+- Your accessory bag now ticks the drops in it too (Hypixel puts the page number first in its title).
+- Switching SkyBlock profile now switches the list: it reads Hypixel's "Switching to profile" message and the SkyBlock Menu.
+- Your wardrobe (Armor Sets) now ticks the drops in it too.
+- /droptracker debug logs are much shorter: no empty glass panes, and a menu is only written again when its items change.
+- Fixed: player chat with a SkyBlock level in front could get into /droptracker debug logs. It never does now, and neither does your profile ID.
+
 ## 1.7.0 | 2026-12-05
 - Drops you already own get ticked: open your ender chest, backpacks, wardrobe, pets or accessory bag (or type /droptracker import for your inventory).
 - One checklist per SkyBlock profile: switching profiles switches the list. Turn it off in Settings.

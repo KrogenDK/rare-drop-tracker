@@ -21,9 +21,12 @@ public final class ChatRecorder {
 	private static boolean recording;
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 	private static final long MAX_BYTES = 5L * 1024 * 1024;
-	/** Private messages, party/guild/co-op chat, and "[RANK] Name: text" player chat. */
-	private static final java.util.regex.Pattern PRIVATE = java.util.regex.Pattern.compile(
-			"^(From|To) |^(Party|Guild|Officer|Co-op) >|^(\\[[^\\]]+\\] )*[A-Za-z0-9_]{2,16}: ");
+	/**
+	 * Private messages, party/guild/co-op chat, player chat like "[51] ♲ [MVP+] Name: text" (level, emblem and rank in
+	 * front, with any spacing), and your profile's ID.
+	 */
+	public static final java.util.regex.Pattern PRIVATE = java.util.regex.Pattern.compile(
+			"^(From|To) |^(Party|Guild|Officer|Co-op) >|^(\\[[^\\]]+\\]\\s*|[^A-Za-z0-9_\\s\\[]{1,3}\\s*)*[A-Za-z0-9_]{2,16}: |^Profile ID: ");
 
 	private ChatRecorder() {}
 
@@ -75,9 +78,14 @@ public final class ChatRecorder {
 		if (!recording) return;
 		try {
 			StringBuilder sb = new StringBuilder("[menu] ").append(title);
+			// Only the title and item names decide whether the menu changed, so ticking timers don't write it again.
+			StringBuilder names = new StringBuilder(title);
 			for (int i = 0; i < stacks.size(); i++) {
 				var stack = stacks.get(i);
-				sb.append("\n    ").append(SkyblockItems.plainName(stack));
+				String itemName = SkyblockItems.plainName(stack);
+				if (itemName.isBlank()) continue; // glass panes and other fillers
+				names.append('\n').append(itemName).append(' ').append(stack.getCount());
+				sb.append("\n    ").append(itemName);
 				if (stack.getCount() > 1) sb.append(" x").append(stack.getCount());
 				String id = SkyblockItems.skyblockId(stack);
 				if (id != null) sb.append("  [").append(id).append("]");
@@ -92,9 +100,10 @@ public final class ChatRecorder {
 					}
 				}
 			}
+			String key = names.toString();
+			if (key.equals(lastMenu)) return;
+			lastMenu = key;
 			String text = sb.toString();
-			if (text.equals(lastMenu)) return;
-			lastMenu = text;
 			if (Files.exists(file()) && Files.size(file()) > MAX_BYTES) {
 				write("==== stopped: the log reached 5 MB ====");
 				recording = false;

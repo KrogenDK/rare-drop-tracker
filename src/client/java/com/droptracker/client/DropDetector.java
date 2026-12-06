@@ -82,14 +82,18 @@ public final class DropDetector {
 	private static final long CHEST_LINES_MS = 3_000;
 	private long chestLinesUntil;
 
-	/** "You are playing on profile: Mango", sent when you join SkyBlock or switch profiles. */
-	private static final Pattern PROFILE = Pattern.compile("^You are playing on profile: ([A-Za-z]{1,32})\\b.*");
+	/** "Switching to profile Blueberry..." (seen on Hypixel) or "You are playing on profile: Mango". */
+	private static final Pattern PROFILE = Pattern.compile("^(?:You are playing on profile: |Switching to profile )([A-Za-z]{1,32})\\b.*");
+	/** The SkyBlock Menu's Profile Management item says "Playing on: Mango". */
+	private static final Pattern PLAYING_ON = Pattern.compile("^Playing on: ([A-Za-z]{1,32})$");
+	/** A page number in front of a menu's title, like Hypixel's "(1/6) Accessory Bag". */
+	private static final Pattern PAGE_PREFIX = Pattern.compile("^\\(\\d+/\\d+\\)\\s*");
 
 	/**
 	 * Menus that only hold your own things: what's in them is yours, so those drops can be ticked as owned.
 	 * Shops, the Auction House, the Bazaar, recipes and sacks (which list items you have 0 of) never match.
 	 */
-	public static final Pattern OWN_MENU = Pattern.compile("^(Ender Chest|(Small |Medium |Large |Greater |Jumbo )?Backpack|Wardrobe|Pets|Accessory Bag|Personal Vault)(\\s*\\(.*\\))?$");
+	public static final Pattern OWN_MENU = Pattern.compile("^(Ender Chest|(Small |Medium |Large |Greater |Jumbo )?Backpack|Wardrobe|Armor Sets|Pets|Accessory Bag|Personal Vault)(\\s*\\(.*\\))?$");
 	private int menuTicks;
 
 	/** Called for every game message, including ones another mod chose to hide. */
@@ -372,8 +376,36 @@ public final class DropDetector {
 			if (!(slot.container instanceof Inventory)) menuItems.add(stack);
 		}
 		ChatRecorder.recordMenu(title, menuItems);
-		if (!DropData.get().importOwned || !active() || !OWN_MENU.matcher(title).matches()) return;
-		importOwned(all, "your " + title.replaceFirst("\\s*\\(.*$", ""));
+		if (!active()) return;
+		if (title.equals("SkyBlock Menu")) {
+			readProfileFrom(menuItems);
+			return;
+		}
+		String name = PAGE_PREFIX.matcher(title).replaceFirst("");
+		if (!DropData.get().importOwned || !OWN_MENU.matcher(name).matches()) return;
+		importOwned(all, "your " + name.replaceFirst("\\s*\\(.*$", ""));
+	}
+
+	/** True for a menu that only holds your own things, with or without a page number in front ("(1/6) Accessory Bag"). */
+	public static boolean isOwnMenu(String title) {
+		return OWN_MENU.matcher(PAGE_PREFIX.matcher(title).replaceFirst("")).matches();
+	}
+
+	/** Finds "Playing on: Mango" in the SkyBlock Menu, so the right profile's list shows even if the chat line was missed. */
+	private static void readProfileFrom(List<ItemStack> items) {
+		for (ItemStack stack : items) {
+			var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+			if (lore == null) continue;
+			for (Component line : lore.lines()) {
+				String text = ChatFormatting.stripFormatting(line.getString());
+				if (text == null) continue;
+				Matcher m = PLAYING_ON.matcher(text.strip());
+				if (m.matches()) {
+					onProfile(m.group(1));
+					return;
+				}
+			}
+		}
 	}
 
 	/**
