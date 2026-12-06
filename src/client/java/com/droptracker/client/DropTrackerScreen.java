@@ -23,12 +23,13 @@ public class DropTrackerScreen extends ScaledScreen {
 	private static final String PINNED = "Pinned";
 	private static final String RECENT = "Recent";
 	static final String WHATS_NEW = "What's new";
+	static final String COMPARE = "Compare";
 
 	private static final int ROW_H = 20;
 	private static final int GROUP_H = 20;
 	/** Drops inside an open dropdown are shifted right by this much. */
 	private static final int INDENT = 10;
-	private static final int NAV_H = 18;
+	private static final int NAV_H = 17;
 	private static final int SIDEBAR_W = 100;
 
 	/** Sidebar pages; null is a small gap. */
@@ -53,6 +54,21 @@ public class DropTrackerScreen extends ScaledScreen {
 
 	private EditBox searchBox;
 	private EditBox addBox;
+	private EditBox compareBox;
+	/** Compare: the friend's code that was read, or null. */
+	private CompareCode.Decoded friend;
+	private final List<CompareRow> compareRows = new ArrayList<>();
+	private long copiedUntil;
+	private String initialCompare = "";
+
+	/** Opens with a friend's code already filled in (from /droptracker compare). */
+	public DropTrackerScreen withCompareCode(String code) {
+		initialCompare = code == null ? "" : code.strip();
+		friend = CompareCode.decode(initialCompare);
+		return this;
+	}
+
+	private record CompareRow(String header, DropData.Entry entry, int y) {}
 
 	private record Row(String group, int done, int total, boolean open, DropData.Entry entry, boolean indented, int y, int h) {}
 
@@ -65,6 +81,7 @@ public class DropTrackerScreen extends ScaledScreen {
 		nav.add(null);
 		nav.add(RECENT);
 		nav.add(WHATS_NEW);
+		nav.add(COMPARE);
 		return nav;
 	}
 
@@ -130,15 +147,30 @@ public class DropTrackerScreen extends ScaledScreen {
 		addBox.setValue(oldAdd);
 		addRenderableWidget(addBox);
 
+		String oldCompare = compareBox == null ? initialCompare : compareBox.getValue();
+		compareBox = new EditBox(font, contentX + 7, contentY + 29, contentW - 76, 12, Component.literal("Friend's code"));
+		compareBox.setBordered(false);
+		compareBox.setHint(Component.literal("Paste a friend's code…"));
+		compareBox.setTextColor(Ui.TEXT);
+		compareBox.setMaxLength(400);
+		compareBox.setValue(oldCompare);
+		compareBox.setResponder(s -> {
+			friend = CompareCode.decode(s);
+			scrollPx = 0;
+		});
+		addRenderableWidget(compareBox);
+
 		layoutForPage();
 	}
 
 	private void layoutForPage() {
-		boolean list = !page.equals(RECENT) && !page.equals(WHATS_NEW);
+		boolean compare = page.equals(COMPARE);
+		boolean list = !page.equals(RECENT) && !page.equals(WHATS_NEW) && !compare;
 		boolean custom = page.equals(DropData.CUSTOM);
 		searchBox.setVisible(list);
 		addBox.setVisible(custom);
-		listY = contentY + (list ? 24 : 0);
+		compareBox.setVisible(compare);
+		listY = contentY + (list ? 24 : compare ? 48 : 0);
 		listH = contentY + contentH - listY - (custom ? 26 : 0);
 	}
 
@@ -180,7 +212,7 @@ public class DropTrackerScreen extends ScaledScreen {
 
 	private void rebuildRows() {
 		rows.clear();
-		if (page.equals(RECENT) || page.equals(WHATS_NEW)) return;
+		if (page.equals(RECENT) || page.equals(WHATS_NEW) || page.equals(COMPARE)) return;
 		String query = DropData.normalize(searchBox.getValue());
 		String lastGroup = "";
 		int y = 0;
@@ -227,6 +259,7 @@ public class DropTrackerScreen extends ScaledScreen {
 	private int contentHeight() {
 		if (page.equals(RECENT)) return DropData.get().log.size() * 24 + 4;
 		if (page.equals(WHATS_NEW)) return whatsNewHeight();
+		if (page.equals(COMPARE)) return compareRows.isEmpty() ? 0 : compareRows.getLast().y() + ROW_H + 4;
 		if (rows.isEmpty()) return 0;
 		Row last = rows.getLast();
 		return last.y + last.h + 4;
@@ -247,6 +280,8 @@ public class DropTrackerScreen extends ScaledScreen {
 			drawRecent(g);
 		} else if (page.equals(WHATS_NEW)) {
 			drawWhatsNew(g, mouseX, mouseY);
+		} else if (page.equals(COMPARE)) {
+			drawCompare(g, mouseX, mouseY);
 		} else {
 			drawSearch(g, mouseX, mouseY);
 			drawList(g, mouseX, mouseY);
@@ -259,7 +294,9 @@ public class DropTrackerScreen extends ScaledScreen {
 	private void drawHeader(GuiGraphicsExtractor g, int mouseX, int mouseY) {
 		g.text(font, "Rare Drop Tracker", left + 12, top + 10, Ui.TEXT, false);
 		boolean onSb = SkyblockItems.onSkyblock(minecraft);
-		String status = onSb ? "● Skyblock" : DropData.get().onlySkyblock ? "○ paused" : "○ off Skyblock";
+		DropData data = DropData.get();
+		String status = onSb ? "● Skyblock" : data.onlySkyblock ? "○ paused" : "○ off Skyblock";
+		if (data.splitProfiles && !data.profile.isEmpty()) status += " · " + data.profile;
 		g.text(font, status, left + 18 + font.width("Rare Drop Tracker"), top + 10, onSb ? Ui.GOOD : Ui.TEXT_FAINT, false);
 
 		// settings button, top right: a pixel gear in a rounded square that lights up on hover
@@ -310,7 +347,7 @@ public class DropTrackerScreen extends ScaledScreen {
 					Ui.round(g, bx, y + 2, bx + bw, y + 13, updateOut ? 0xFF3FA65A : Ui.ACCENT);
 					g.text(font, badge, bx + 3, y + 4, 0xFFFFFFFF, false);
 				}
-			} else if (!p.equals(RECENT)) {
+			} else if (!p.equals(RECENT) && !p.equals(COMPARE)) {
 				int[] pr = progress(p);
 				String count = pr[0] + "/" + pr[1];
 				g.text(font, count, sideX + SIDEBAR_W - 5 - font.width(count), y + 3, pr[1] > 0 && pr[0] == pr[1] ? Ui.GOOD : Ui.TEXT_FAINT, false);
@@ -478,6 +515,127 @@ public class DropTrackerScreen extends ScaledScreen {
 				g.text(font, ago, contentX + contentW - 6 - font.width(ago), y + 7, Ui.TEXT_FAINT, false);
 			}
 			y += 24;
+		}
+		g.disableScissor();
+		drawScrollbar(g, contentX + contentW + 3, listY, listH);
+	}
+
+	// ------------------------------------------------------------------ compare
+
+	private String cachedCode;
+	private String cachedCodeKey;
+	private CompareCode.Decoded rowsFriend;
+	private String rowsKey;
+
+	/** Changes whenever what you've found may have changed: a tick, an untick or a profile switch. */
+	private static String progressKey() {
+		DropData data = DropData.get();
+		int ticked = 0;
+		for (DropData.Entry e : data.entries) if (e.checked) ticked = 31 * ticked + e.key().hashCode();
+		return data.profile + "|" + ticked + "|" + data.entries.size();
+	}
+
+	/** Your compare code; rebuilt only when your progress changes. */
+	private String myCode() {
+		String key = progressKey();
+		if (cachedCode == null || !key.equals(cachedCodeKey)) {
+			cachedCode = CompareCode.encode(minecraft.getUser().getName(), DropData.get().entries);
+			cachedCodeKey = key;
+		}
+		return cachedCode;
+	}
+
+	/** Lists what the friend has that you don't, and what you have that they don't (only when something changed). */
+	private void rebuildCompareRows() {
+		String key = progressKey();
+		if (friend == rowsFriend && key.equals(rowsKey)) return;
+		rowsFriend = friend;
+		rowsKey = key;
+		compareRows.clear();
+		if (friend == null) return;
+		List<DropData.Entry> theyHave = new ArrayList<>(), youHave = new ArrayList<>();
+		for (DropData.Entry e : DropData.get().entries) {
+			if (!CompareCode.comparable(e)) continue;
+			boolean them = friend.found().contains(e.key());
+			if (them && !e.checked) theyHave.add(e);
+			if (e.checked && !them) youHave.add(e);
+		}
+		int y = 22;
+		compareRows.add(new CompareRow(friend.name() + " has, you don't (" + theyHave.size() + ")", null, y));
+		y += ROW_H;
+		for (DropData.Entry e : theyHave) {
+			compareRows.add(new CompareRow(null, e, y));
+			y += ROW_H;
+		}
+		y += 4;
+		compareRows.add(new CompareRow("You have, " + friend.name() + " doesn't (" + youHave.size() + ")", null, y));
+		y += ROW_H;
+		for (DropData.Entry e : youHave) {
+			compareRows.add(new CompareRow(null, e, y));
+			y += ROW_H;
+		}
+	}
+
+	private int[] copyChip() {
+		return new int[] {contentX + contentW - 60, contentY, contentX + contentW, contentY + 18};
+	}
+
+	private void drawCompare(GuiGraphicsExtractor g, int mouseX, int mouseY) {
+		// Your code, with Copy.
+		int[] cc = copyChip();
+		Ui.round(g, contentX, contentY, cc[0] - 4, contentY + 18, Ui.SURFACE);
+		String label = "Your code: ";
+		g.text(font, label, contentX + 7, contentY + 5, Ui.TEXT_MUTED, false);
+		String code = font.plainSubstrByWidth(myCode(), cc[0] - 4 - (contentX + 7 + font.width(label)) - 6);
+		g.text(font, code, contentX + 7 + font.width(label), contentY + 5, Ui.TEXT_FAINT, false);
+		boolean copied = System.currentTimeMillis() < copiedUntil;
+		chip(g, mouseX, mouseY, cc[0], cc[1], cc[2] - cc[0], copied ? "Copied!" : "Copy");
+
+		// The friend's code.
+		int by = contentY + 24;
+		Ui.round(g, contentX, by, contentX + contentW, by + 18, Ui.SURFACE);
+		if (compareBox.isFocused()) Ui.roundOutline(g, contentX, by, contentX + contentW, by + 18, Ui.ACCENT_SOFT);
+		boolean typed = !compareBox.getValue().isBlank();
+		if (typed) {
+			String state = friend != null ? "✔ " + friend.name() : "✕ not a code";
+			g.text(font, state, contentX + contentW - 6 - font.width(state), by + 5, friend != null ? Ui.GOOD : 0xFFE0605A, false);
+		}
+
+		rebuildCompareRows();
+		scrollPx = Math.clamp(scrollPx, 0, Math.max(0, contentHeight() - listH));
+		if (friend == null) {
+			int cy = listY + listH / 2 - 16;
+			g.centeredText(font, typed ? "That code doesn't look right" : "Compare with a friend", contentX + contentW / 2, cy, Ui.TEXT_MUTED);
+			g.centeredText(font, "Copy your code and send it to them;", contentX + contentW / 2, cy + 14, Ui.TEXT_FAINT);
+			g.centeredText(font, "paste theirs in the box above.", contentX + contentW / 2, cy + 26, Ui.TEXT_FAINT);
+			return;
+		}
+		g.enableScissor(contentX, listY, contentX + contentW, listY + listH);
+		int mine = 0, theirs = friend.found().size();
+		for (DropData.Entry e : DropData.get().entries) if (e.checked && CompareCode.comparable(e)) mine++;
+		int y0 = listY - scrollPx;
+		g.text(font, "You: " + mine + " found", contentX + 4, y0 + 5, Ui.TEXT, false);
+		String them = friend.name() + ": " + theirs + " found";
+		g.text(font, them, contentX + contentW - 4 - font.width(them), y0 + 5, Ui.TEXT, false);
+		for (CompareRow row : compareRows) {
+			int y = listY + row.y() - scrollPx;
+			if (y + ROW_H < listY || y > listY + listH) continue;
+			if (row.header() != null) {
+				Ui.round(g, contentX, y + 1, contentX + contentW, y + ROW_H - 1, Ui.SURFACE);
+				g.text(font, row.header(), contentX + 8, y + 6, Ui.TEXT, false);
+				continue;
+			}
+			DropData.Entry e = row.entry();
+			ItemStack icon = e.iconStack();
+			if (icon != null) g.item(icon, contentX + 8, y + 2);
+			int avail = contentW - 40;
+			String detail = e.detail();
+			int dw = Math.min(font.width(detail), avail / 2);
+			g.text(font, font.plainSubstrByWidth(e.name, avail - dw - 8), contentX + 30, y + 6, Ui.TEXT, false);
+			if (!detail.isEmpty()) {
+				String d = font.plainSubstrByWidth(detail, dw);
+				g.text(font, d, contentX + contentW - 6 - font.width(d), y + 6, Ui.TEXT_FAINT, false);
+			}
 		}
 		g.disableScissor();
 		drawScrollbar(g, contentX + contentW + 3, listY, listH);
@@ -707,6 +865,16 @@ public class DropTrackerScreen extends ScaledScreen {
 			}
 		}
 		if (page.equals(RECENT)) return false;
+		if (page.equals(COMPARE)) {
+			int[] cc = copyChip();
+			if (mx >= cc[0] && mx < cc[2] && my >= cc[1] && my < cc[3]) {
+				minecraft.keyboardHandler.setClipboard(myCode());
+				copiedUntil = System.currentTimeMillis() + 2000;
+				click();
+				return true;
+			}
+			return false;
+		}
 		if (page.equals(WHATS_NEW)) {
 			UpdateChecker.Release release = UpdateChecker.available();
 			if (release != null && updateBox != null

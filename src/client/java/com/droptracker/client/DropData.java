@@ -264,6 +264,14 @@ public final class DropData {
 		}
 	}
 
+	/** One drop's progress on a SkyBlock profile that isn't the one shown right now (1.7). */
+	public static final class Progress {
+		public boolean checked;
+		public int count;
+		public long obtainedAt;
+		public String rarity = "";
+	}
+
 	public List<Entry> entries = new ArrayList<>();
 	public List<LogLine> log = new ArrayList<>();
 	public boolean hudEnabled = true;
@@ -306,8 +314,20 @@ public final class DropData {
 	/** Ask GitHub once per game start whether a newer version is out (1.4). */
 	public boolean checkUpdates = true;
 
+	// ---- 1.7. Missing in older save files, so they start at these defaults.
+	/** Tick drops you already own when you open your ender chest, backpacks, wardrobe, pets or accessory bag. */
+	public boolean importOwned = true;
+	/** Keep a separate checklist for each SkyBlock profile. */
+	public boolean splitProfiles = true;
+	/** The SkyBlock profile the checklist shows (its progress is in the entries); "" until one has been seen. */
+	public String profile = "";
+	/** Progress of your other SkyBlock profiles: profile name -> drop key -> progress. */
+	public Map<String, Map<String, Progress>> otherProfiles = new HashMap<>();
+
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final int MAX_LOG = 100;
+	/** Most SkyBlock profiles kept (Hypixel allows far fewer). */
+	private static final int MAX_PROFILES = 20;
 	/** Old starter items whose real ID differs from the name. */
 	private static final Map<String, String> KNOWN_IDS = Map.of(
 			"necron's handle", "NECRON_HANDLE",
@@ -438,6 +458,13 @@ public final class DropData {
 		if (lastTab == null) lastTab = "All";
 		if (expanded == null) expanded = new java.util.HashSet<>();
 		if (theme == null) theme = "Violet";
+		if (profile == null) profile = "";
+		if (otherProfiles == null) otherProfiles = new HashMap<>();
+		otherProfiles.values().removeIf(java.util.Objects::isNull);
+		for (Map<String, Progress> p : otherProfiles.values()) {
+			p.values().removeIf(java.util.Objects::isNull);
+			for (Progress pr : p.values()) if (pr.rarity == null) pr.rarity = "";
+		}
 		if (lastSeenVersion == null) lastSeenVersion = "";
 		if (announcedVersion == null) announcedVersion = "";
 		if (menuScale < 0.75f || menuScale > 1.5f) menuScale = 1.0f;
@@ -455,6 +482,13 @@ public final class DropData {
 		for (Entry e : entries) {
 			String newName = RENAMED.get(e.key());
 			if (newName != null && entries.stream().noneMatch(o -> o.key().equals(normalize(newName)))) e.rename(newName);
+		}
+		// The same for your other profiles' progress.
+		for (Map<String, Progress> p : otherProfiles.values()) {
+			RENAMED.forEach((oldKey, newName) -> {
+				Progress old = p.remove(oldKey);
+				if (old != null) p.putIfAbsent(normalize(newName), old);
+			});
 		}
 		Map<String, Entry> byKey = new HashMap<>();
 		for (Entry e : entries) byKey.put(e.key(), e);
@@ -634,6 +668,45 @@ public final class DropData {
 			Files.deleteIfExists(beforeResetFile());
 		} catch (IOException ignored) {
 		}
+		return true;
+	}
+
+	/**
+	 * Shows the given SkyBlock profile's progress (1.7). The first profile seen keeps what's already ticked; after that,
+	 * the progress you had is put away under its profile and the new profile's is brought out (empty if it's new).
+	 * Pins, icons and your own items are shared. Returns true if the checklist changed.
+	 */
+	public boolean switchProfile(String name) {
+		if (!splitProfiles || name == null || name.isBlank() || name.equals(profile)) return false;
+		if (profile.isEmpty()) {
+			profile = name;
+			save();
+			return false;
+		}
+		backupBeforeChange("profile");
+		Map<String, Progress> mine = new HashMap<>();
+		for (Entry e : entries) {
+			if (!e.checked && e.count == 0) continue;
+			Progress p = new Progress();
+			p.checked = e.checked;
+			p.count = e.count;
+			p.obtainedAt = e.obtainedAt;
+			p.rarity = e.rarity;
+			mine.put(e.key(), p);
+		}
+		Map<String, Progress> next = otherProfiles.remove(name);
+		// Hypixel allows a handful of profiles; a brand-new one is only kept if there's room, so the file can't grow forever.
+		if (next != null || otherProfiles.size() < MAX_PROFILES) otherProfiles.put(profile, mine);
+		else if (!mine.isEmpty()) return false;
+		for (Entry e : entries) {
+			Progress p = next == null ? null : next.get(e.key());
+			e.checked = p != null && p.checked;
+			e.count = p == null ? 0 : p.count;
+			e.obtainedAt = p == null ? 0 : p.obtainedAt;
+			e.rarity = p == null ? "" : p.rarity;
+		}
+		profile = name;
+		save();
 		return true;
 	}
 

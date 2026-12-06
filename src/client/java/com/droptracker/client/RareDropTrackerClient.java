@@ -29,6 +29,8 @@ public class RareDropTrackerClient implements ClientModInitializer {
 	private static boolean openNextTick;
 	private static boolean openHudEditorNextTick;
 	private static boolean openWhatsNewNextTick;
+	/** A friend's code from /droptracker compare, opened on the Compare page next tick. */
+	private static String compareNextTick;
 	/** Ticks left before the "updated" chat message, so it isn't buried under the server's join messages. */
 	private static int announceInTicks = -1;
 
@@ -63,6 +65,12 @@ public class RareDropTrackerClient implements ClientModInitializer {
 				if (openNextTick) {
 					openNextTick = false;
 					mc.gui.setScreen(new DropTrackerScreen());
+				}
+				if (compareNextTick != null) {
+					String code = compareNextTick;
+					compareNextTick = null;
+					DropData.get().lastTab = DropTrackerScreen.COMPARE;
+					mc.gui.setScreen(new DropTrackerScreen().withCompareCode(code));
 				}
 				if (openWhatsNewNextTick) {
 					openWhatsNewNextTick = false;
@@ -134,6 +142,34 @@ public class RareDropTrackerClient implements ClientModInitializer {
 											: "Stopped recording. The log is in config/raredroptracker-chatlog.txt"));
 									return 1;
 								}))
+						.then(ClientCommands.literal("import")
+								.executes(ctx -> {
+									var player = ctx.getSource().getPlayer();
+									java.util.List<net.minecraft.world.item.ItemStack> stacks = new java.util.ArrayList<>();
+									var inv = player.getInventory();
+									for (int i = 0; i < inv.getContainerSize(); i++) stacks.add(inv.getItem(i));
+									if (DropDetector.importOwned(stacks, "your inventory") == 0) {
+										ctx.getSource().sendFeedback(Component.literal("Nothing new: no unticked drops in your inventory. Opening your ender chest, backpacks, wardrobe or pets ticks those too."));
+									}
+									return 1;
+								}))
+						.then(ClientCommands.literal("code")
+								.executes(ctx -> {
+									String code = CompareCode.encode(ctx.getSource().getClient().getUser().getName(), DropData.get().entries);
+									ctx.getSource().sendFeedback(Component.literal("Your compare code: ")
+											.append(Component.literal("[Click to copy]").withStyle(style -> style
+													.withColor(net.minecraft.ChatFormatting.GREEN).withUnderlined(true)
+													.withClickEvent(new net.minecraft.network.chat.ClickEvent.CopyToClipboard(code))
+													.withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(Component.literal(code)))))
+											.append(Component.literal(" Send it to a friend; they paste it on the Compare page, or type /droptracker compare <code>.")));
+									return 1;
+								}))
+						.then(ClientCommands.literal("compare")
+								.then(ClientCommands.argument("code", StringArgumentType.greedyString())
+										.executes(ctx -> {
+											compareNextTick = StringArgumentType.getString(ctx, "code");
+											return 1;
+										})))
 						.then(ClientCommands.literal("update")
 								.executes(ctx -> {
 									UpdateChecker.Release release = UpdateChecker.available();

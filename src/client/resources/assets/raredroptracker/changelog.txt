@@ -1,6 +1,13 @@
 # What's new, shown in the "What's new" page. Newest first.
 # A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
 
+## 1.7.0 | 2026-12-05
+- Drops you already own get ticked: open your ender chest, backpacks, wardrobe, pets or accessory bag (or type /droptracker import for your inventory).
+- One checklist per SkyBlock profile: switching profiles switches the list. Turn it off in Settings.
+- New Compare page: copy your code, send it to a friend, and see what each of you has that the other doesn't.
+- /droptracker debug now also records the menus you open, to help support more of them.
+- Fixed: putting on gear you already had could tick it off as a new drop.
+
 ## 1.6.0 | 2026-12-02
 - New "Update now" button: when a new version is out, one click downloads it, and it installs when you close the game.
 - The download is checked against GitHub's fingerprint for the file before it's used.

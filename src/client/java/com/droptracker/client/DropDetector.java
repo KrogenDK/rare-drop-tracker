@@ -48,7 +48,9 @@ public final class DropDetector {
 	/** How many of each checklist item were in the inventory at the last scan. */
 	private final Map<DropData.Entry, Integer> lastCounts = new HashMap<>();
 	/** Checklist items that existed at the last scan; newer ones get counted from the next scan on. */
-	private final java.util.Set<DropData.Entry> knownEntries = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+	/** Drops whose count went up at the last look; they're counted only if still up at the next one. */
+	private final java.util.Set<DropData.Entry> pendingGain = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+	private final java.util.Set<DropData.Entry> knownEntries =java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 	private boolean needsBaseline = true;
 	private LocalPlayer lastPlayer;
 	private ClientLevel lastLevel;
@@ -80,6 +82,16 @@ public final class DropDetector {
 	private static final long CHEST_LINES_MS = 3_000;
 	private long chestLinesUntil;
 
+	/** "You are playing on profile: Mango", sent when you join SkyBlock or switch profiles. */
+	private static final Pattern PROFILE = Pattern.compile("^You are playing on profile: ([A-Za-z]{1,32})\\b.*");
+
+	/**
+	 * Menus that only hold your own things: what's in them is yours, so those drops can be ticked as owned.
+	 * Shops, the Auction House, the Bazaar, recipes and sacks (which list items you have 0 of) never match.
+	 */
+	public static final Pattern OWN_MENU = Pattern.compile("^(Ender Chest|(Small |Medium |Large |Greater |Jumbo )?Backpack|Wardrobe|Pets|Accessory Bag|Personal Vault)(\\s*\\(.*\\))?$");
+	private int menuTicks;
+
 	/** Called for every game message, including ones another mod chose to hide. */
 	public void onGameMessage(Component message, boolean overlay) {
 		ChatRecorder.record(message, overlay);
@@ -103,6 +115,12 @@ public final class DropDetector {
 		plain = plain.trim();
 		// Our own "[Drop Tracker] Checked off ..." lines come back through chat; never count them.
 		if (plain.startsWith("[Drop Tracker]")) return;
+
+		Matcher profileLine = PROFILE.matcher(plain);
+		if (profileLine.matches()) {
+			onProfile(profileLine.group(1));
+			return;
+		}
 
 		if (NOT_A_DROP.matcher(plain).find()) {
 			ignorePickupsUntil = System.currentTimeMillis() + NOT_A_DROP_MS;
@@ -248,6 +266,7 @@ public final class DropDetector {
 			lastPlayer = null;
 			lastLevel = null;
 			lastCounts.clear();
+			pendingGain.clear();
 			needsBaseline = true;
 			return;
 		}
@@ -259,12 +278,18 @@ public final class DropDetector {
 		}
 		// While a chest/menu is open, items moving out of it aren't new drops. Re-count after it closes.
 		Screen screen = mc.gui.screen();
-		if (screen instanceof AbstractContainerScreen<?>
+		if (screen instanceof AbstractContainerScreen<?> menu
 				&& !(screen instanceof InventoryScreen)
 				&& !(screen instanceof CreativeModeInventoryScreen)) {
 			needsBaseline = true;
+			// Hypixel fills menus a moment after they open, so look twice a second while one is open.
+			if (++menuTicks >= 10) {
+				menuTicks = 0;
+				readMenu(menu);
+			}
 			return;
 		}
+		menuTicks = 0;
 		// Just took items from sacks/stash or bought something: those aren't drops. Re-count afterwards.
 		if (System.currentTimeMillis() < ignorePickupsUntil) {
 			needsBaseline = true;
@@ -294,14 +319,24 @@ public final class DropDetector {
 			}
 		}
 
+		Map<DropData.Entry, Integer> remembered = new HashMap<>(counts);
+		java.util.Set<DropData.Entry> stillPending = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		if (counting && !needsBaseline) {
 			long now = System.currentTimeMillis();
 			for (Map.Entry<DropData.Entry, Integer> c : counts.entrySet()) {
 				DropData.Entry entry = c.getKey();
 				// Just added to the list (e.g. with "+ Held"): what you already hold isn't a new drop.
 				if (!knownEntries.contains(entry)) continue;
-				int gained = c.getValue() - lastCounts.getOrDefault(entry, 0);
+				int before = lastCounts.getOrDefault(entry, 0);
+				int gained = c.getValue() - before;
 				if (gained <= 0) continue;
+				// Seen for the first time: while you put on armour the game can briefly show the piece twice (in your
+				// hand and on you). Only count it if it's still there at the next look.
+				if (!pendingGain.contains(entry)) {
+					stillPending.add(entry);
+					remembered.put(entry, before);
+					continue;
+				}
 				if (now - entry.lastMessageHit < SAME_DROP_MS) {
 					// The chat message already counted this drop.
 					entry.lastMessageHit = 0;
@@ -312,11 +347,86 @@ public final class DropDetector {
 			}
 		}
 		lastCounts.clear();
-		lastCounts.putAll(counts);
+		lastCounts.putAll(remembered);
+		pendingGain.clear();
+		pendingGain.addAll(stillPending);
 		knownEntries.clear();
 		knownEntries.addAll(data.entries);
 		needsBaseline = false;
 		if (changed) data.save();
+	}
+
+	// ---------------------------------------------------------------- menus and profiles
+
+	/** Records the open menu for /droptracker debug, and ticks drops found in menus that hold your own things. */
+	private void readMenu(AbstractContainerScreen<?> menu) {
+		String title = ChatFormatting.stripFormatting(menu.getTitle().getString());
+		if (title == null) return;
+		title = title.strip();
+		List<ItemStack> menuItems = new java.util.ArrayList<>();
+		List<ItemStack> all = new java.util.ArrayList<>();
+		for (net.minecraft.world.inventory.Slot slot : menu.getMenu().slots) {
+			ItemStack stack = slot.getItem();
+			if (stack.isEmpty()) continue;
+			all.add(stack);
+			if (!(slot.container instanceof Inventory)) menuItems.add(stack);
+		}
+		ChatRecorder.recordMenu(title, menuItems);
+		if (!DropData.get().importOwned || !active() || !OWN_MENU.matcher(title).matches()) return;
+		importOwned(all, "your " + title.replaceFirst("\\s*\\(.*$", ""));
+	}
+
+	/**
+	 * Ticks every unticked drop among {@code stacks} as "owned" (things you already have, not new drops), and says so in
+	 * one chat line. Only sure matches count: the item's Skyblock ID, or its exact name for drops without a known ID.
+	 * Returns how many were ticked.
+	 */
+	public static int importOwned(List<ItemStack> stacks, String where) {
+		DropData data = DropData.get();
+		List<String> found = new java.util.ArrayList<>();
+		for (ItemStack stack : stacks) {
+			if (stack.isEmpty()) continue;
+			String id = SkyblockItems.skyblockId(stack);
+			String name = DropData.normalize(SkyblockItems.plainName(stack));
+			for (DropData.Entry entry : data.entries) {
+				if (entry.checked) continue;
+				if (!entry.matchesId(id) && (entry.hasKnownId() || !entry.isNamed(name))) continue;
+				long now = System.currentTimeMillis();
+				entry.checked = true;
+				if (entry.count == 0) entry.count = 1;
+				if (entry.obtainedAt == 0) entry.obtainedAt = now;
+				entry.rarity = "OWNED";
+				entry.flashUntil = now + 1500;
+				entry.learnFrom(stack, id);
+				found.add(entry.name);
+			}
+		}
+		if (found.isEmpty()) return 0;
+		data.newDropFound();
+		data.save();
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			String list = found.size() <= 5 ? String.join(", ", found)
+					: String.join(", ", found.subList(0, 5)) + " and " + (found.size() - 5) + " more";
+			mc.player.sendSystemMessage(Component.empty()
+					.append(Component.literal("[Drop Tracker] ").withStyle(ChatFormatting.LIGHT_PURPLE))
+					.append(Component.literal("Found " + found.size() + (found.size() == 1 ? " drop" : " drops") + " you already own in " + where + ": " + list
+							+ " (" + data.checkedCount() + "/" + data.entries.size() + ")").withStyle(ChatFormatting.GRAY)));
+		}
+		return found.size();
+	}
+
+	/** Called with the profile name from "You are playing on profile: …". */
+	private static void onProfile(String name) {
+		DropData data = DropData.get();
+		if (!data.switchProfile(name)) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player != null) {
+			mc.player.sendSystemMessage(Component.empty()
+					.append(Component.literal("[Drop Tracker] ").withStyle(ChatFormatting.LIGHT_PURPLE))
+					.append(Component.literal("Showing your " + name + " profile's checklist (" + data.checkedCount() + "/" + data.entries.size()
+							+ "). Each profile has its own; turn that off in Settings.").withStyle(ChatFormatting.GRAY)));
+		}
 	}
 
 	/** Adds the item in your main hand to the checklist, with its Skyblock ID and icon. */

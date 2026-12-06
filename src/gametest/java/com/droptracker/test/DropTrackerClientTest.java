@@ -9,6 +9,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 
+import net.minecraft.network.chat.Component;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -256,6 +258,34 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.waitTicks(30);
 			DropData.Entry scythe = entry(context, "Scythe Blade");
 			check(scythe.checked && scythe.count == 1, "chat + pickup of the same drop counts once (count=" + scythe.count + ")");
+
+			// 10b. Gear you already had (here: arrived while a menu was open, like a purchase) isn't ticked when you put it
+			// on, even if the game briefly shows the piece twice (in your hand and on you) while equipping. Each glitch is
+			// shorter than the 10 ticks between looks, and the gaps are longer, so no two looks in a row see it.
+			context.setScreen(() -> {
+				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
+				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(net.minecraft.world.inventory.ChestMenu.threeRows(1, inv), inv, Component.literal("Auction House"));
+			});
+			context.waitTicks(5);
+			server.runCommand("give @p minecraft:leather_boots[custom_data={id:\"GRIZZLY_SALMON\"},custom_name=\"Grizzly Salmon\"]");
+			context.waitTicks(20);
+			context.setScreen(() -> null);
+			context.waitTicks(30);
+			for (int i = 0; i < 4; i++) {
+				context.runOnClient(mc -> {
+					var inv = mc.player.getInventory();
+					for (int s = 0; s < 36; s++) {
+						if (inv.getItem(s).getHoverName().getString().equals("Grizzly Salmon")) {
+							inv.setItem(36, inv.getItem(s).copy());
+							break;
+						}
+					}
+				});
+				context.waitTicks(9);
+				context.runOnClient(mc -> mc.player.getInventory().setItem(36, net.minecraft.world.item.ItemStack.EMPTY));
+				context.waitTicks(12);
+			}
+			check(!entry(context, "Grizzly Salmon").checked, "gear you had isn't ticked when it briefly shows twice while equipping");
 
 			// 11. Items that stay in the inventory aren't counted again on later scans.
 			context.waitTicks(30);
@@ -588,6 +618,94 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.waitTicks(10);
 			context.takeScreenshot("drop-tracker-hud-editor");
 			context.setScreen(() -> null);
+
+			// 1.7: drops you already own, from menus that hold your own things (made-up menus with Hypixel's titles).
+			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
+			context.setScreen(() -> {
+				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
+				var shop = net.minecraft.world.inventory.ChestMenu.threeRows(1, inv);
+				shop.getSlot(0).set(sbItem(net.minecraft.world.item.Items.PLAYER_HEAD, "FEL_SKULL", "Fel Skull"));
+				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(shop, inv, Component.literal("Auction House"));
+			});
+			context.waitTicks(30);
+			context.runOnClient(mc -> check(!find("Fel Skull").checked, "items in the Auction House aren't yours, so they aren't ticked"));
+			context.setScreen(() -> {
+				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
+				var ender = net.minecraft.world.inventory.ChestMenu.threeRows(1, inv);
+				ender.getSlot(3).set(sbItem(net.minecraft.world.item.Items.FEATHER, "HOLLOW_WAND", "Hollow Wand"));
+				ender.getSlot(5).set(sbItem(net.minecraft.world.item.Items.LEATHER_BOOTS, "TERROR_BOOTS", "Terror Boots"));
+				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(ender, inv, Component.literal("Ender Chest (1/9)"));
+			});
+			context.waitTicks(30);
+			context.runOnClient(mc -> {
+				com.droptracker.client.ChatRecorder.toggle();
+				DropData.Entry wand = find("Hollow Wand");
+				check(wand.checked && wand.rarity.equals("OWNED") && find("Terror Boots").checked, "ender chest: drops you own are ticked as owned");
+				var own = DropDetector.OWN_MENU;
+				check(own.matcher("Jumbo Backpack (Slot #3)").matches() && own.matcher("Wardrobe (1/2)").matches() && own.matcher("Pets (1/2)").matches()
+						&& own.matcher("Accessory Bag (2/3)").matches() && own.matcher("Backpack").matches(), "your backpacks, wardrobe, pets and accessory bag count as yours");
+				check(!own.matcher("Combat Sack").matches() && !own.matcher("Bazaar").matches() && !own.matcher("Auction House").matches()
+						&& !own.matcher("Backpack Shop").matches() && !own.matcher("Petsitter").matches(), "sacks, shops and the Bazaar never count as yours");
+				try {
+					String log = java.nio.file.Files.readString(com.droptracker.client.ChatRecorder.file());
+					check(log.contains("[menu] Ender Chest (1/9)") && log.contains("Hollow Wand  [HOLLOW_WAND]"), "debug log records menus and their items");
+				} catch (java.io.IOException e) {
+					check(false, "debug log: " + e);
+				}
+			});
+			context.setScreen(() -> null);
+
+			// 1.7: one checklist per SkyBlock profile.
+			context.runOnClient(mc -> DropData.get().profile = "");
+			int[] before = new int[1];
+			context.runOnClient(mc -> before[0] = DropData.get().checkedCount());
+			server.runCommand("tellraw @a \"You are playing on profile: Apple\"");
+			context.waitTicks(5);
+			context.runOnClient(mc -> check(DropData.get().profile.equals("Apple") && DropData.get().checkedCount() == before[0], "the first profile seen keeps your progress"));
+			server.runCommand("tellraw @a \"You are playing on profile: Banana (Co-op)\"");
+			context.waitTicks(5);
+			context.runOnClient(mc -> check(DropData.get().profile.equals("Banana") && DropData.get().checkedCount() == 0, "another profile starts with its own empty checklist"));
+			server.runCommand("tellraw @a \"RARE DROP! Wither Blood\"");
+			context.waitTicks(5);
+			server.runCommand("tellraw @a \"You are playing on profile: Apple\"");
+			context.waitTicks(5);
+			context.runOnClient(mc -> {
+				DropData d = DropData.get();
+				check(d.profile.equals("Apple") && d.checkedCount() == before[0] && !find("Wither Blood").checked, "switching back brings your progress back");
+				var banana = d.otherProfiles.get("Banana");
+				check(banana != null && banana.containsKey("wither blood") && banana.get("wither blood").checked, "the other profile keeps its own drops");
+			});
+
+			// 1.7: compare codes.
+			context.runOnClient(mc -> {
+				var data = DropData.get();
+				String code = com.droptracker.client.CompareCode.encode("Krogen_", data.entries);
+				var d = com.droptracker.client.CompareCode.decode(code);
+				var mine = data.entries.stream().filter(e -> e.checked && com.droptracker.client.CompareCode.comparable(e)).map(DropData.Entry::key).collect(java.util.stream.Collectors.toSet());
+				check(d != null && d.name().equals("Krogen_") && d.found().equals(mine), "a compare code holds exactly what you've found (" + code.length() + " chars)");
+				check(code.length() < 100, "a compare code is short enough for chat");
+				char[] c = code.toCharArray();
+				int i = code.length() - 3;
+				c[i] = c[i] == 'A' ? 'B' : 'A';
+				check(com.droptracker.client.CompareCode.decode(new String(c)) == null, "a mistyped code is refused");
+				check(com.droptracker.client.CompareCode.decode(code.replace("Krogen_", "Someone")) == null, "a code with another name put in is refused");
+				check(com.droptracker.client.CompareCode.decode("hello there") == null, "text that isn't a code is refused");
+			});
+			context.runOnClient(mc -> {
+				List<DropData.Entry> friendList = new ArrayList<>();
+				for (String n : List.of("Necron's Handle", "Wither Cloak Sword", "Dark Claymore", "Overflux Capacitor")) {
+					DropData.Entry e = new DropData.Entry(n);
+					e.checked = true;
+					friendList.add(e);
+				}
+				String friendCode = com.droptracker.client.CompareCode.encode("Victoria", friendList);
+				mc.player.connection.sendUnattendedCommand("droptracker compare " + friendCode, null);
+			});
+			context.waitTicks(10);
+			context.runOnClient(mc -> check(mc.gui.screen() instanceof DropTrackerScreen, "/droptracker compare opens the Compare page"));
+			context.takeScreenshot("drop-tracker-compare");
+			context.runOnClient(mc -> DropData.get().lastTab = "All");
+			context.setScreen(() -> null);
 		}
 
 		// Leaving the world lets go of every built icon, so the old world's data can be freed.
@@ -612,6 +730,16 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			d.lastTab = tab;
 			com.droptracker.client.RareDropTrackerClient.applyTheme(theme);
 		});
+	}
+
+	/** An item the way Hypixel sends it: a Skyblock ID in its custom data, and a name. */
+	private static net.minecraft.world.item.ItemStack sbItem(net.minecraft.world.item.Item item, String id, String name) {
+		var stack = new net.minecraft.world.item.ItemStack(item);
+		var tag = new net.minecraft.nbt.CompoundTag();
+		tag.putString("id", id);
+		stack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(tag));
+		stack.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, Component.literal(name));
+		return stack;
 	}
 
 	/** A tiny jar holding only a fabric.mod.json and some filler. */

@@ -17,6 +17,7 @@ public final class RarityColors {
 			case "SACK" -> 0xFF55FFFF;
 			case "NUCLEUS" -> 0xFFFF55FF;
 			case "CHEST" -> 0xFFFFAA00;
+			case "OWNED" -> 0xFF8FB8C9;
 			default -> 0xFF55FF55;
 		};
 	}
@@ -31,6 +32,7 @@ public final class RarityColors {
 			case "SACK" -> ChatFormatting.AQUA;
 			case "NUCLEUS" -> ChatFormatting.LIGHT_PURPLE;
 			case "CHEST" -> ChatFormatting.GOLD;
+			case "OWNED" -> ChatFormatting.DARK_AQUA;
 			default -> ChatFormatting.GREEN;
 		};
 	}

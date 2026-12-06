@@ -63,6 +63,8 @@ public class SettingsScreen extends ScaledScreen {
 		items.add(new Toggle("Count pickups", "Tick off drops you pick up", d -> d.scanInventory, d -> d.scanInventory = !d.scanInventory));
 		items.add(new Toggle("Only on Skyblock", "Ignore drops outside Skyblock", d -> d.onlySkyblock, d -> d.onlySkyblock = !d.onlySkyblock));
 		items.add(new Toggle("Celebrate drops", "Sound and pop-up when one is found", d -> d.celebrate, d -> d.celebrate = !d.celebrate));
+		items.add(new Toggle("Tick what you own", "From your chests, bags and pets", d -> d.importOwned, d -> d.importOwned = !d.importOwned));
+		items.add(new Toggle("One list per profile", "A separate list for each profile", d -> d.splitProfiles, d -> d.splitProfiles = !d.splitProfiles));
 
 		items.add(new Section("Look"));
 		items.add(new Choice("Colour theme", "Accent colour everywhere",

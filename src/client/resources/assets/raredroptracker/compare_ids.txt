@@ -1,0 +1,331 @@
+# Compare codes: one bit per drop, in this order. NEVER reorder or remove lines, or old codes break.
+# Add new drops at the end. When a drop is renamed, change its name on its own line.
+Smite 6
+Beheaded Horror
+Revenant Catalyst
+Snake Rune
+Festering Maggot
+Scythe Blade
+Severed Hand
+Shredded Sinew
+Warden Heart
+Darkness Within Rune
+Bane of Arthropods 6
+Tarantula Catalyst
+Fly Swatter
+Vial of Venom
+Tarantula Talisman
+Digested Mosquito
+Shriveled Wasp
+Ensnared Snail
+Primordial Eye
+Critical 6
+Furball
+Red Claw Egg
+Couture Rune
+Grizzly Salmon
+Overflux Capacitor
+Summoning Eye
+Pocket Espresso Machine
+End Rune
+Handy Blood Chalice
+Sinful Dice
+Exceedingly Rare Ender Artifact Upgrader
+Void Conqueror Enderman Skin
+Etherwarp Merger
+Judgement Core
+Enchant Rune
+Endstone Idol
+Archfiend Dice
+Fire Aspect 3
+Fiery Burst Rune
+Duplex 1
+High Class Archfiend Dice
+Wilson's Engineering Plans
+Subzero Inverter
+Master Skull Tier 1
+Master Skull Tier 2
+Master Skull Tier 3
+Master Skull Tier 4
+Master Skull Tier 5
+Recombobulator
+Fuming Potato Book
+Treasure Talisman
+Diamond Atom
+Midas Jewel
+Ice Spray Wand
+Red Nose
+Balloon Snake
+Bonzo's Mask
+Bonzo's Staff
+Adaptive Blade
+Adaptive Belt
+Red Scarf
+Scarf's Studies
+First Master Star
+Adaptive Chestplate
+Adaptive Leggings
+Adaptive Helmet
+Adaptive Boots
+Suspicious Vial
+Necromancer's Brooch
+Second Master Star
+Spirit Mask
+Spirit Boots
+Spirit Shortbow
+Spirit Sword
+Spirit Wing
+Spirit Bone
+Spirit Pet
+Spirit Stone
+Shadow Fury
+Last Breath
+Shadow Assassin Chestplate
+Livid Dagger
+Third Master Star
+Shadow Assassin Cloak
+Shadow Assassin Leggings
+Warped Stone
+Shadow Assassin Helmet
+Shadow Assassin Boots
+Legion 1
+Overload 1
+Dark Orb
+Precursor Eye
+Giant's Sword
+Necromancer Lord Chestplate
+Fourth Master Star
+Summoning Ring
+Fel Skull
+Necromancer Lord Leggings
+Soulweaver Gloves
+Necromancer Lord Helmet
+Sadan's Brooch
+Necromancer Lord Boots
+Swarm 1
+Giant Tooth
+Implosion
+Shadow Warp
+Wither Shield
+Necron's Handle
+Dark Claymore
+Auto Recombobulator
+Fifth Master Star
+Wither Chestplate
+One For All 1
+Wither Leggings
+Wither Cloak Sword
+Wither Blood
+Wither Helmet
+Thunderlord 7
+Soul Eater 1
+Wither Boots
+Wither Catalyst
+Precursor Gear
+Goldor the Fish
+Maxor the Fish
+Storm the Fish
+Ananke Shard
+Hellstorm Wand
+Tormentor
+Ananke Feather
+Burning Kuudra Core
+Hollow Wand
+Aurora Staff
+Mandraa
+Molten Belt
+Molten Bracelet
+Molten Cloak
+Molten Necklace
+Aurora Boots
+Aurora Chestplate
+Aurora Leggings
+Aurora Helmet
+Crimson Boots
+Crimson Chestplate
+Crimson Helmet
+Crimson Leggings
+Fervor Boots
+Fervor Helmet
+Fervor Chestplate
+Fervor Leggings
+Hollow Boots
+Hollow Chestplate
+Hollow Helmet
+Hollow Leggings
+Terror Boots
+Terror Chestplate
+Terror Leggings
+Terror Helmet
+Inferno 1
+Fatal Tempo 1
+Dusty Travel Scroll to the Kuudra Skull
+Kuudra Mandible
+Wheel of Fate
+Strong Mana 5
+Hardened Mana 5
+Ferocious Mana 5
+Mana Vampire 5
+Fish Affinity Talisman
+Water Hydra Head
+Titanoboa Shed
+Snake Eyes
+Prince's Crown Jewel
+Rare Flying Fish
+Epic Flying Fish
+Legendary Flying Fish
+Emperors Skull
+Mound of Seagrass
+Vibrant Coral
+Baby Yeti
+True Ice
+Walnut
+Lucky Hoof
+Deep Sea Orb
+Spooky Hook
+Vampire Fang
+Shredded Line
+Great White Shark Tooth
+Tiger Shark Tooth
+Blue Shark Tooth
+Nurse Shark Tooth
+Epic Megalodon
+Legendary Megalodon
+Ink Splat
+Broken Radar
+Edible Seaweed
+Octopus Tendril
+Troubled Bubble
+Tiki Mask
+Rabbit Hat
+Lucky Clover Core
+Squid Boots
+Distant Echo
+Isopod Husk
+Reinforced Netting
+Water Hyacinth
+Chain of End Times
+Brimstone Handle
+Burnt Texts
+Radioactive Vial
+Scuttler Shell
+Severed Pincer
+Flash 1
+Taurus Helmet
+Staff of the Volcano
+Flaming Chestplate
+Magmarizer 6
+Charm 1
+Fire Protection 6
+Pitchin' Koi
+Blade of the Volcano
+Moogma Leggings
+Slug Boots
+Singed Powder
+Seared Escargot
+Fried Feather
+Magma Core
+Divan's Alloy
+Quick Claw
+Recall Potion
+Precious Pearl
+Claw Fossil
+Gemstone Mixture
+Fortune 4
+Jaderald
+Dwarven O's Gemstone Grahams
+Helix Fossil
+Lapidary 1
+Divan Fragment
+Pickonimbus 2000
+Flawless Gemstone
+Ice Cold 1
+Frozen Scute
+Dwarven O's Metallic Minis
+Caged Wisp
+Shattered Locket
+Dwarven O's Block Bran
+Rare Scatha Pet
+Epic Scatha Pet
+Legendary Scatha Pet
+Epic Bal
+Legendary Bal
+Common Enderman
+Uncommon Enderman
+Rare Enderman
+Epic Enderman
+Legendary Enderman
+Epic Hound
+Legendary Hound
+Common Squid
+Uncommon Squid
+Rare Squid
+Epic Squid
+Legendary Squid
+Legendary Rat
+Epic Magma Cube
+Legendary Magma Cube
+Epic Tarantula
+Legendary Tarantula
+Epic Ender Dragon
+Legendary Ender Dragon
+Dragon Horn
+Aspect of the Dragon
+Dragon Claw
+Dragon Scale
+Travel Scroll to Dragon's Nest
+Tier Boost Core
+Legendary Golem
+Epic Golem
+Hilt of Revelations
+Crochet Tiger Plushie
+Cretan Urn
+Antique Remedies
+Dwarf Turtle Shelmet
+Daedalus Stick
+Minos Relic
+Brain Food
+Looting 7
+Chimera 1
+Fateful Stinger
+Manti-core
+Crown of Greed
+Shimmering Wool
+Green Bandana
+Atmospheric Filter
+Pesterminator 1
+Chirping Stereo
+Bookworm's Favorite Book
+Squeaky Mousemat
+Squeaky Toy
+Fire in a Bottle
+Beady Eyes
+Locust Larva
+Sunset 1
+Clipped Wings
+Wriggling Larva
+Mantid Claw
+Epic Slug
+Legendary Slug
+Arachne's Helmet
+Arachne's Leggings
+Arachne's Chestplate
+Arachne's Boots
+Arachne's Fang
+Arachne's Necklace
+Arachne's Cloak
+Arachne's Belt
+Arachne's Gloves
+Arack
+Epic Combat EXP Boost
+Rare Combat EXP Boost
+Runebook
+Guardian Pet
+Enchanted Baked Potato
+Enchanted Cooked Porkchop
+Farming For Dummies
+Potato Spreading
+Harvesting 6
+Flying Pig
+Blood God Crest
+Potato Talisman

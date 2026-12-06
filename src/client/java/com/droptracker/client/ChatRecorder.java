@@ -65,6 +65,47 @@ public final class ChatRecorder {
 		}
 	}
 
+	private static String lastMenu = "";
+
+	/**
+	 * Writes the open menu's title and items (name, Skyblock ID, first lore lines) when it changes, so the exact text of
+	 * Hypixel's menus can be checked too. Only the menu's own slots, not your inventory below it.
+	 */
+	public static void recordMenu(String title, java.util.List<net.minecraft.world.item.ItemStack> stacks) {
+		if (!recording) return;
+		try {
+			StringBuilder sb = new StringBuilder("[menu] ").append(title);
+			for (int i = 0; i < stacks.size(); i++) {
+				var stack = stacks.get(i);
+				sb.append("\n    ").append(SkyblockItems.plainName(stack));
+				if (stack.getCount() > 1) sb.append(" x").append(stack.getCount());
+				String id = SkyblockItems.skyblockId(stack);
+				if (id != null) sb.append("  [").append(id).append("]");
+				var lore = stack.get(net.minecraft.core.component.DataComponents.LORE);
+				if (lore != null) {
+					int n = 0;
+					for (Component line : lore.lines()) {
+						String text = ChatFormatting.stripFormatting(line.getString());
+						if (text == null || text.isBlank()) continue;
+						sb.append("\n        | ").append(text);
+						if (++n == 6) break;
+					}
+				}
+			}
+			String text = sb.toString();
+			if (text.equals(lastMenu)) return;
+			lastMenu = text;
+			if (Files.exists(file()) && Files.size(file()) > MAX_BYTES) {
+				write("==== stopped: the log reached 5 MB ====");
+				recording = false;
+				return;
+			}
+			write(text);
+		} catch (Exception e) {
+			RareDropTrackerClient.LOGGER.debug("Menu recorder failed", e);
+		}
+	}
+
 	private static void write(String line) {
 		try {
 			Files.writeString(file(), LocalTime.now().format(TIME) + "  " + line + System.lineSeparator(),

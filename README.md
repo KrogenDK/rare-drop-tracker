@@ -3,6 +3,9 @@
 A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops** and ticks them off by itself when you get them.
 
 - **Ticks itself off** from drop messages (`RARE DROP!`, `PET DROP!`, …), sack messages, Crystal Nucleus loot, dungeon reward chests (also when claimed at Croesus) and items you pick up.
+- **Ticks what you already own:** open your ender chest, backpacks, wardrobe, pets or accessory bag and drops you have get ticked. Shops, the Auction House, the Bazaar and sacks never count.
+- **One list per profile:** each SkyBlock profile has its own checklist, and switching profiles switches the list (can be turned off).
+- **Compare with a friend:** copy your short code, send it, and see what each of you has that the other doesn't. No account or server needed.
 - **Only your drops:** a party member's `RNG DROP!` doesn't tick your list.
 - **Updates in one click:** when a new version is out, press **Update now** (on the What's new page, or in the chat message) and it installs when you close the game.
 - **Doesn't count purchases:** Bazaar buys, Auction House buys, taking items out of sacks and claiming the item stash are ignored.
@@ -17,6 +20,8 @@ A Fabric mod for **Hypixel Skyblock** that keeps a checklist of **329 RNG drops*
 ## Privacy
 
 Once per game start the mod asks GitHub (`api.github.com`) whether a newer version has been released. Like any website, GitHub sees your IP address. Nothing else is sent: no name, no progress, no chat. You can turn the check off in **Settings → Updates**. Everything else works offline.
+
+Menus you open are read on your computer only, to tick drops you own; nothing about them is sent anywhere. A compare code holds only your Minecraft name and which drops you've ticked, and it goes only where you paste it.
 
 **Update now** downloads the new version's jar from this project's GitHub releases, only when you click it. The file must match the SHA-256 fingerprint GitHub lists for it, or it's thrown away. It waits in your `mods` folder as `….jar.pending` (the game doesn't load that), and when you close the game a small helper replaces the old jar with it.
 
@@ -33,8 +38,11 @@ Once per game start the mod asks GitHub (`api.github.com`) whether a newer versi
 | `/droptracker` | Open the checklist (same as **J**) |
 | `/droptracker add <item>` | Add your own item, by name or Skyblock ID |
 | `/droptracker addheld` | Add the item you're holding |
+| `/droptracker import` | Tick drops you already own that are in your inventory |
+| `/droptracker code` | Get your compare code (click to copy) |
+| `/droptracker compare <code>` | Compare with a friend's code |
 | `/droptracker hud` | Move and resize the HUD |
-| `/droptracker debug` | Record chat to `config/raredroptracker-chatlog.txt` (private, party, guild and player chat are left out) |
+| `/droptracker debug` | Record chat and the menus you open to `config/raredroptracker-chatlog.txt` (private, party, guild and player chat are left out) |
 | `/droptracker reset` | Untick everything (can be undone in Settings) |
 
 ## Building
