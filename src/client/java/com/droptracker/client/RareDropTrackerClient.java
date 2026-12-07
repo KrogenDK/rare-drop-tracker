@@ -142,17 +142,6 @@ public class RareDropTrackerClient implements ClientModInitializer {
 											: "Stopped recording. The log is in config/raredroptracker-chatlog.txt"));
 									return 1;
 								}))
-						.then(ClientCommands.literal("import")
-								.executes(ctx -> {
-									var player = ctx.getSource().getPlayer();
-									java.util.List<net.minecraft.world.item.ItemStack> stacks = new java.util.ArrayList<>();
-									var inv = player.getInventory();
-									for (int i = 0; i < inv.getContainerSize(); i++) stacks.add(inv.getItem(i));
-									if (DropDetector.importOwned(stacks, "your inventory") == 0) {
-										ctx.getSource().sendFeedback(Component.literal("Nothing new: no unticked drops in your inventory. Opening your ender chest, backpacks, wardrobe or pets ticks those too."));
-									}
-									return 1;
-								}))
 						.then(ClientCommands.literal("code")
 								.executes(ctx -> {
 									String code = CompareCode.encode(ctx.getSource().getClient().getUser().getName(), DropData.get().entries);

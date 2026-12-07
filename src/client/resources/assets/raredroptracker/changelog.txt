@@ -1,6 +1,11 @@
 # What's new, shown in the "What's new" page. Newest first.
 # A version starts with "## <version> | <date>"; each "- " line is one point. Lines starting with # are ignored.
 
+## 1.7.2 | 2026-12-07
+- Only real drops count again: opening your ender chest, bags, wardrobe or pets no longer ticks drops just because you own them.
+- Drops that 1.7 ticked only because you owned them are unticked (a backup is made first). Drops you really got stay ticked.
+- /droptracker import is gone.
+
 ## 1.7.1 | 2026-12-06
 - Your accessory bag now ticks the drops in it too (Hypixel puts the page number first in its title).
 - Switching SkyBlock profile now switches the list: it reads Hypixel's "Switching to profile" message and the SkyBlock Menu.

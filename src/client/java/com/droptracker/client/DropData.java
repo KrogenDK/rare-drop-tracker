@@ -315,8 +315,6 @@ public final class DropData {
 	public boolean checkUpdates = true;
 
 	// ---- 1.7. Missing in older save files, so they start at these defaults.
-	/** Tick drops you already own when you open your ender chest, backpacks, wardrobe, pets or accessory bag. */
-	public boolean importOwned = true;
 	/** Keep a separate checklist for each SkyBlock profile. */
 	public boolean splitProfiles = true;
 	/** The SkyBlock profile the checklist shows (its progress is in the entries); "" until one has been seen. */
@@ -393,6 +391,7 @@ public final class DropData {
 		}
 		data.repair();
 		data.mergeCatalog();
+		data.untickOwned();
 		data.save();
 		if (data.checkedCount() > 0) dailyBackup();
 		return data;
@@ -551,6 +550,27 @@ public final class DropData {
 	 * Saves a copy of the progress as it is right now, before unticking or deleting something
 	 * (backups/change-...json, last 20 kept). Open the backups folder from Settings to get one back.
 	 */
+	/**
+	 * 1.7.0 and 1.7.1 ticked drops just because they were in your menus (marked "OWNED"). Only real drops count, so
+	 * those are unticked, on every profile, after a backup. Returns how many were unticked.
+	 */
+	public int untickOwned() {
+		long owned = entries.stream().filter(e -> "OWNED".equals(e.rarity)).count()
+				+ otherProfiles.values().stream().flatMap(p -> p.values().stream()).filter(p -> "OWNED".equals(p.rarity)).count();
+		if (owned == 0) return 0;
+		backupBeforeChange("owned");
+		for (Entry e : entries) {
+			if (!"OWNED".equals(e.rarity)) continue;
+			e.checked = false;
+			e.count = 0;
+			e.obtainedAt = 0;
+			e.rarity = "";
+		}
+		for (Map<String, Progress> p : otherProfiles.values()) p.values().removeIf(pr -> "OWNED".equals(pr.rarity));
+		RareDropTrackerClient.LOGGER.info("Drop Tracker: unticked {} drops that were only ticked because you owned them", owned);
+		return (int) owned;
+	}
+
 	public void backupBeforeChange(String what) {
 		try {
 			Files.createDirectories(backupDir());

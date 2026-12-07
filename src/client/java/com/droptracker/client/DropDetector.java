@@ -86,14 +86,6 @@ public final class DropDetector {
 	private static final Pattern PROFILE = Pattern.compile("^(?:You are playing on profile: |Switching to profile )([A-Za-z]{1,32})\\b.*");
 	/** The SkyBlock Menu's Profile Management item says "Playing on: Mango". */
 	private static final Pattern PLAYING_ON = Pattern.compile("^Playing on: ([A-Za-z]{1,32})$");
-	/** A page number in front of a menu's title, like Hypixel's "(1/6) Accessory Bag". */
-	private static final Pattern PAGE_PREFIX = Pattern.compile("^\\(\\d+/\\d+\\)\\s*");
-
-	/**
-	 * Menus that only hold your own things: what's in them is yours, so those drops can be ticked as owned.
-	 * Shops, the Auction House, the Bazaar, recipes and sacks (which list items you have 0 of) never match.
-	 */
-	public static final Pattern OWN_MENU = Pattern.compile("^(Ender Chest|(Small |Medium |Large |Greater |Jumbo )?Backpack|Wardrobe|Armor Sets|Pets|Accessory Bag|Personal Vault)(\\s*\\(.*\\))?$");
 	private int menuTicks;
 
 	/** Called for every game message, including ones another mod chose to hide. */
@@ -362,33 +354,21 @@ public final class DropDetector {
 
 	// ---------------------------------------------------------------- menus and profiles
 
-	/** Records the open menu for /droptracker debug, and ticks drops found in menus that hold your own things. */
+	/**
+	 * Records the open menu for /droptracker debug, and reads your profile from the SkyBlock Menu. Nothing in a menu is
+	 * ever ticked: owning something doesn't mean it dropped for you.
+	 */
 	private void readMenu(AbstractContainerScreen<?> menu) {
 		String title = ChatFormatting.stripFormatting(menu.getTitle().getString());
 		if (title == null) return;
 		title = title.strip();
 		List<ItemStack> menuItems = new java.util.ArrayList<>();
-		List<ItemStack> all = new java.util.ArrayList<>();
 		for (net.minecraft.world.inventory.Slot slot : menu.getMenu().slots) {
 			ItemStack stack = slot.getItem();
-			if (stack.isEmpty()) continue;
-			all.add(stack);
-			if (!(slot.container instanceof Inventory)) menuItems.add(stack);
+			if (!stack.isEmpty() && !(slot.container instanceof Inventory)) menuItems.add(stack);
 		}
 		ChatRecorder.recordMenu(title, menuItems);
-		if (!active()) return;
-		if (title.equals("SkyBlock Menu")) {
-			readProfileFrom(menuItems);
-			return;
-		}
-		String name = PAGE_PREFIX.matcher(title).replaceFirst("");
-		if (!DropData.get().importOwned || !OWN_MENU.matcher(name).matches()) return;
-		importOwned(all, "your " + name.replaceFirst("\\s*\\(.*$", ""));
-	}
-
-	/** True for a menu that only holds your own things, with or without a page number in front ("(1/6) Accessory Bag"). */
-	public static boolean isOwnMenu(String title) {
-		return OWN_MENU.matcher(PAGE_PREFIX.matcher(title).replaceFirst("")).matches();
+		if (active() && title.equals("SkyBlock Menu")) readProfileFrom(menuItems);
 	}
 
 	/** Finds "Playing on: Mango" in the SkyBlock Menu, so the right profile's list shows even if the chat line was missed. */
@@ -406,46 +386,6 @@ public final class DropDetector {
 				}
 			}
 		}
-	}
-
-	/**
-	 * Ticks every unticked drop among {@code stacks} as "owned" (things you already have, not new drops), and says so in
-	 * one chat line. Only sure matches count: the item's Skyblock ID, or its exact name for drops without a known ID.
-	 * Returns how many were ticked.
-	 */
-	public static int importOwned(List<ItemStack> stacks, String where) {
-		DropData data = DropData.get();
-		List<String> found = new java.util.ArrayList<>();
-		for (ItemStack stack : stacks) {
-			if (stack.isEmpty()) continue;
-			String id = SkyblockItems.skyblockId(stack);
-			String name = DropData.normalize(SkyblockItems.plainName(stack));
-			for (DropData.Entry entry : data.entries) {
-				if (entry.checked) continue;
-				if (!entry.matchesId(id) && (entry.hasKnownId() || !entry.isNamed(name))) continue;
-				long now = System.currentTimeMillis();
-				entry.checked = true;
-				if (entry.count == 0) entry.count = 1;
-				if (entry.obtainedAt == 0) entry.obtainedAt = now;
-				entry.rarity = "OWNED";
-				entry.flashUntil = now + 1500;
-				entry.learnFrom(stack, id);
-				found.add(entry.name);
-			}
-		}
-		if (found.isEmpty()) return 0;
-		data.newDropFound();
-		data.save();
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) {
-			String list = found.size() <= 5 ? String.join(", ", found)
-					: String.join(", ", found.subList(0, 5)) + " and " + (found.size() - 5) + " more";
-			mc.player.sendSystemMessage(Component.empty()
-					.append(Component.literal("[Drop Tracker] ").withStyle(ChatFormatting.LIGHT_PURPLE))
-					.append(Component.literal("Found " + found.size() + (found.size() == 1 ? " drop" : " drops") + " you already own in " + where + ": " + list
-							+ " (" + data.checkedCount() + "/" + data.entries.size() + ")").withStyle(ChatFormatting.GRAY)));
-		}
-		return found.size();
 	}
 
 	/** Called with the profile name from "You are playing on profile: …". */

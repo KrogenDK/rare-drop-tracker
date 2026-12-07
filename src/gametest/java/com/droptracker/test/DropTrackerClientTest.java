@@ -619,16 +619,8 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 			context.takeScreenshot("drop-tracker-hud-editor");
 			context.setScreen(() -> null);
 
-			// 1.7: drops you already own, from menus that hold your own things (made-up menus with Hypixel's titles).
+			// 1.7.2: menus never tick anything. Owning a drop (ender chest, pets, bags...) doesn't mean it dropped for you.
 			context.runOnClient(mc -> com.droptracker.client.ChatRecorder.toggle());
-			context.setScreen(() -> {
-				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
-				var shop = net.minecraft.world.inventory.ChestMenu.threeRows(1, inv);
-				shop.getSlot(0).set(sbItem(net.minecraft.world.item.Items.PLAYER_HEAD, "FEL_SKULL", "Fel Skull"));
-				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(shop, inv, Component.literal("Auction House"));
-			});
-			context.waitTicks(30);
-			context.runOnClient(mc -> check(!find("Fel Skull").checked, "items in the Auction House aren't yours, so they aren't ticked"));
 			context.setScreen(() -> {
 				var inv = net.minecraft.client.Minecraft.getInstance().player.getInventory();
 				var ender = net.minecraft.world.inventory.ChestMenu.threeRows(1, inv);
@@ -637,16 +629,11 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 				return new net.minecraft.client.gui.screens.inventory.ContainerScreen(ender, inv, Component.literal("Ender Chest (1/9)"));
 			});
 			context.waitTicks(30);
+			context.setScreen(() -> null);
+			context.waitTicks(30);
 			context.runOnClient(mc -> {
 				com.droptracker.client.ChatRecorder.toggle();
-				DropData.Entry wand = find("Hollow Wand");
-				check(wand.checked && wand.rarity.equals("OWNED") && find("Terror Boots").checked, "ender chest: drops you own are ticked as owned");
-				java.util.function.Predicate<String> own = DropDetector::isOwnMenu;
-				check(own.test("Jumbo Backpack (Slot #3)") && own.test("Wardrobe (1/2)") && own.test("Pets") && own.test("Ender Chest (1/5)")
-						&& own.test("(1/6) Accessory Bag") && own.test("Backpack") && own.test("(2/3) Armor Sets") && own.test("Greater Backpack (Slot #1)"),"your backpacks, wardrobe, pets and accessory bag count as yours (Hypixel's titles)");
-				check(!own.test("Combat Sack") && !own.test("Bazaar") && !own.test("Auction House") && !own.test("Storage") && !own.test("Your Bags")
-						&& !own.test("SkyBlock Menu") && !own.test("Backpack Shop") && !own.test("Petsitter") && !own.test("(1/3) Loadouts")
-						&& !own.test("Sack of Sacks") && !own.test("Potion Bag"), "sacks, shops, Storage, Loadouts and the Bazaar never count as yours");
+				check(!find("Hollow Wand").checked && !find("Terror Boots").checked, "drops in your ender chest aren't ticked: only real drops count");
 				// Player chat stays out of /droptracker debug logs, in every form Hypixel sends it.
 				var priv = com.droptracker.client.ChatRecorder.PRIVATE;
 				check(priv.matcher("[51]  Steve_Miner42: dd").find() && priv.matcher("[MVP+] Alex_Builder7: hi").find() && priv.matcher("[302] ♲ [VIP] Bob_2: gg").find()
@@ -659,8 +646,18 @@ public class DropTrackerClientTest implements FabricClientGameTest {
 				} catch (java.io.IOException e) {
 					check(false, "debug log: " + e);
 				}
+				// Drops 1.7.0/1.7.1 ticked only because you owned them are unticked; real drops stay.
+				DropData d = DropData.get();
+				DropData.Entry wand = find("Hollow Wand");
+				wand.checked = true;
+				wand.count = 1;
+				wand.rarity = "OWNED";
+				DropData.Entry real = d.entries.stream().filter(e -> e.checked && !"OWNED".equals(e.rarity)).findFirst().orElseThrow();
+				int checkedBefore = d.checkedCount();
+				int unticked = d.untickOwned();
+				check(unticked == 1 && !wand.checked && wand.count == 0 && real.checked && d.checkedCount() == checkedBefore - 1,
+						"drops ticked only because you owned them are unticked, real drops stay");
 			});
-			context.setScreen(() -> null);
 
 			// 1.7: one checklist per SkyBlock profile.
 			context.runOnClient(mc -> DropData.get().profile = "");
